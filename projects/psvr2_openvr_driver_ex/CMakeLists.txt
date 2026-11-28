@@ -15,6 +15,8 @@ add_library(psvr2_openvr_driver_ex SHARED
   driver_hooks/relocalizer_thread_hooks.h
   driver_hooks/relocalizer_thread_hooks.cpp
   driver_hooks/sense_device_hooks.cpp
+  driver_hooks/share_manager_hooks.h
+  driver_hooks/share_manager_hooks.cpp
   driver_hooks/usb_thread_hooks.h
   driver_hooks/usb_thread_hooks.cpp
   driver_hooks/vr_dialog_manager_hooks.h
@@ -24,8 +26,6 @@ add_library(psvr2_openvr_driver_ex SHARED
   driver_interface/aston_manager.h
   driver_interface/caesar_manager.h
   driver_interface/config_manager.h
-  driver_interface/share_manager.h
-  driver_interface/share_manager.cpp
 
   caesar_usb_thread.cpp
   command_thread.cpp
@@ -42,7 +42,7 @@ add_library(psvr2_openvr_driver_ex SHARED
 target_include_directories(psvr2_openvr_driver_ex PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(psvr2_openvr_driver_ex PRIVATE shlwapi hid)
-target_link_libraries(psvr2_openvr_driver_ex PRIVATE common libcustomshare)
+target_link_libraries(psvr2_openvr_driver_ex PRIVATE common libcustomshare libsharemanager)
 
 # Link our external libraries
 target_link_libraries(psvr2_openvr_driver_ex PRIVATE PolyHook_2)

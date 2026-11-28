@@ -1,6 +1,6 @@
 #include "driver_interface/caesar_manager.h"
 #include "driver_interface/config_manager.h"
-#include "driver_interface/share_manager.h"
+#include "share_manager.h"
 #include "driver_host_proxy.h"
 #include "hmd2_gaze.h"
 #include "hmd_device_camera.h"

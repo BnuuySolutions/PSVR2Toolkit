@@ -1,6 +1,7 @@
 add_subdirectory(common)
 add_subdirectory(libcrossipc)
 add_subdirectory(libcustomshare)
+add_subdirectory(libsharemanager)
 if (WIN32)
   add_subdirectory(psvr2_openvr_driver_ex)
 endif()

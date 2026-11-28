@@ -499,8 +499,6 @@ public:
 
   static ShareManager *GetInstance();
   static void InitializeInstance(ShareInstanceType instanceType);
-
-  static void InstallHooks();
   static void ShutdownInstance();
 
   void Initialize(this ShareManager &self, ShareInstanceType instanceType);
@@ -510,8 +508,6 @@ public:
   void SetIntConfig(this ShareManager &self, int configId, int64_t *value);
   uint32_t ReadStringConfig(this ShareManager &self, int configId, std::string &outStr);
   void WriteConfigString(this ShareManager &self, int configId, const std::string &str);
-  uint32_t ReadStringConfig_Hook(this ShareManager &self, int configId, void *outStrObj);
-  void WriteConfigString_Hook(this ShareManager &self, int configId, const void *strObj);
   int ReadLogStrings(this ShareManager &self, long long destAddress, int maxCount);
   void WriteLogString(this ShareManager &self, char level, const char *format, ...);
   void ReadIntConfigSafe(this ShareManager &self, int configId, int *outValue);
@@ -562,6 +558,11 @@ public:
   int WriteFwInfo2_0x9280(this ShareManager &self, void *data);
 
   uint32_t WaitShareEvent(this ShareManager &self, int groupIdx, DWORD timeoutMs);
+
+  // Helpers for external consumers / driver hooks
+  bool IsExiting() const { return m_exitThreads; }
+  IIpcEvent *GetIpcEvent(ShareResourceIndex idx) const { return (idx >= 0 && idx < SR_Max) ? m_ipcEvents[idx] : nullptr; }
+  VRSharedMemory *GetSharedMemory() const { return m_pMem; }
 
   // Group 1: Status
   DEF_READ_MEMCPY_RET(ReadStatus_0x2c)
@@ -624,10 +625,8 @@ private:
   HANDLE
   *m_hConfigMutexes[16];               // Offset 0x8, size 128 bytes (0x80), ends at 0x88
   uint8_t m_pad_offset88[0x2108];      // Pad from 0x88 to 0x2190
-  HANDLE *m_hEvents[SR_Max];           // Offset 0x2190, size 288 bytes (0x120), ends at
-                                       // 0x22b0
-  HANDLE *m_hMutexes[SR_Max];          // Offset 0x22b0, size 288 bytes (0x120), ends at
-                                       // 0x23d0
+  HANDLE *m_hEvents[SR_Max];           // Offset 0x2190, size 288 bytes (0x120), ends at 0x22b0
+  HANDLE *m_hMutexes[SR_Max];          // Offset 0x22b0, size 288 bytes (0x120), ends at 0x23d0
   GlobalEventContext *m_pEventContext; // Offset 0x23d0, size 8 bytes, ends at 0x23d8
   HANDLE m_hSharedFileMapping;         // Offset 0x23d8, size 8 bytes, ends at 0x23e0
   VRSharedMemory *m_pMem;              // Offset 0x23e0, size 8 bytes, ends at 0x23e8
@@ -639,9 +638,7 @@ private:
   uint32_t m_writeIndex_28[3] = {0};   // Offset 0x2414, size 12 bytes, ends at 0x2420
   uint32_t m_writeIndex[1] = {0};      // Offset 0x2420, size 4 bytes, ends at 0x2424
 
-  // The following members are not where the should be for ShareManager, or they
-  // don't exist.
-
+  // The following members are not where the should be for ShareManager, or they don't exist.
   bool m_exitThreads;
 
   // Configuration mapping definition for user config.ini
@@ -660,11 +657,11 @@ private:
 
   static unsigned __stdcall WorkerThread_Unconditional(void *pContext);
   static unsigned __stdcall EvfWorkerThread_Conditional(void *pContext);
-  static unsigned __stdcall CameraMonitorThread(void *pContext);
+  static bool ValidateConfig(int configId, const char *str);
   void InitializeConfig(this ShareManager &self);
   void LoadConfig(this ShareManager &self);
 
-  // IPC helper mutex locks (we'll use CrossIPC here later)
+  // IPC helper mutex locks (uses CrossIPC)
   void Lock(int idx);
   void Unlock(int idx);
 

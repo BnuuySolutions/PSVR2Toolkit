@@ -14,7 +14,7 @@
 #include "driver_hooks/sense_device_hooks.h"
 #include "driver_hooks/usb_thread_hooks.h"
 #include "driver_hooks/vr_dialog_manager_hooks.h"
-#include "driver_interface/share_manager.h"
+#include "driver_hooks/share_manager_hooks.h"
 #include "hmd_driver_loader.h"
 #include "utils/hook_lib.h"
 #include "trigger_effect_manager.h"
@@ -132,7 +132,7 @@ void DeviceProviderProxy::InitPatches() {
   LibpadHooks::InstallHooks();
   RelocalizerThreadHooks::InstallHooks();
   SenseDeviceHooks::InstallHooks();
-  ShareManager::InstallHooks();
+  ShareManagerHooks::InstallHooks();
   UsbThreadHooks::InstallHooks();
   VrDialogManagerHooks::InstallHooks();
 }

@@ -4,7 +4,7 @@
 #include "util.h"
 
 #include "driver_interface/caesar_manager.h"
-#include "driver_interface/share_manager.h"
+#include "share_manager.h"
 
 #include <openvr_driver.h>
 #include <cmath>
