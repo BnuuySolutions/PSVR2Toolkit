@@ -1,0 +1,14 @@
+.code
+extern HmdSystemFactory_orig:QWORD
+extern VRClientCoreFactory_orig:QWORD
+extern xrNegotiateLoaderRuntimeInterface_orig:QWORD
+HmdSystemFactory_new proc
+  jmp QWORD ptr HmdSystemFactory_orig
+HmdSystemFactory_new endp
+VRClientCoreFactory_new proc
+  jmp QWORD ptr VRClientCoreFactory_orig
+VRClientCoreFactory_new endp
+xrNegotiateLoaderRuntimeInterface_new proc
+  jmp QWORD ptr xrNegotiateLoaderRuntimeInterface_orig
+xrNegotiateLoaderRuntimeInterface_new endp
+end

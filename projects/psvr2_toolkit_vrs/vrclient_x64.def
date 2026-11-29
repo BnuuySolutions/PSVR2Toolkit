@@ -1,0 +1,5 @@
+LIBRARY vrclient_x64.dll
+EXPORTS
+  HmdSystemFactory=HmdSystemFactory_new
+  VRClientCoreFactory=VRClientCoreFactory_new
+  xrNegotiateLoaderRuntimeInterface=xrNegotiateLoaderRuntimeInterface_new
