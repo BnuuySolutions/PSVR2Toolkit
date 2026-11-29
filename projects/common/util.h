@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <stdexcept>
 
@@ -91,6 +93,18 @@ inline std::string GetSystemTempFolder() {
   }
 
   throw std::runtime_error("Unable to find a temp folder");
+}
+
+inline uint64_t GetMicroseconds() {
+  static LARGE_INTEGER frequency{};
+  if (frequency.QuadPart == 0) {
+    QueryPerformanceFrequency(&frequency);
+  }
+
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+
+  return static_cast<uint64_t>((static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart)) * 1e6);
 }
 
 #else

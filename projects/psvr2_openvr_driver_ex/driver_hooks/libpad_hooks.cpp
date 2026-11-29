@@ -172,7 +172,7 @@ uint32_t libpad_hostToDeviceHook(LibpadTimeSync *timeSync, uint32_t host, uint32
 uint32_t libpad_deviceToHostHook(LibpadTimeSync *timeSync, uint32_t device, void *outHost) {
   SenseController &senseController = SenseController::GetControllerByIsLeft(timeSync->isLeft);
 
-  uint64_t currentTime = GetHostTimestamp();
+  uint64_t currentTime = GetMicroseconds();
 
   // Translate the device timestamp back to the host's 64-bit time domain.
   uint32_t hostTime =
@@ -288,7 +288,7 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
   auto resetCalibration = [&]() {
     senseController.SetLatencyOffset(-1);
     ctx.state = CalibrationState::Start;
-    ctx.syncStartTime = GetHostTimestamp();
+    ctx.syncStartTime = GetMicroseconds();
     ctx.lastSyncFrame = IrTrackerHooks::g_opticalFrameIndex[controller];
     ctx.searchLowerBound = 0;
     ctx.searchUpperBound = 16666;
@@ -322,11 +322,11 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
   if (hasTimeOffset && latencyOffset == -1 && ctx.state == CalibrationState::Idle) {
     ctx.state = CalibrationState::Start;
     senseController.SetLatencyOffset(0);
-    ctx.syncStartTime = GetHostTimestamp();
+    ctx.syncStartTime = GetMicroseconds();
     ctx.lastSyncFrame = IrTrackerHooks::g_opticalFrameIndex[controller];
   }
 
-  if (ctx.state != CalibrationState::Idle && GetHostTimestamp() - ctx.syncStartTime > 300000) {
+  if (ctx.state != CalibrationState::Idle && GetMicroseconds() - ctx.syncStartTime > 300000) {
     // Force to PRESCAN phase while calibrating.
     ledSync->phase = PRESCAN;
     ledSync->period = k_prescanPhasePeriod;
@@ -500,7 +500,7 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
         Util::DriverLog("[{}] Latency Offset is currently at {} microseconds. Current LED count: {} Threshold: {} Step: {}", controllerChar,
                         senseController.GetLatencyOffset(), currentLedCount, ctx.thresholdLedCount, (int)ctx.state);
 
-        ctx.lastSync = GetHostTimestamp();
+        ctx.lastSync = GetMicroseconds();
         ctx.lastSyncFrame = IrTrackerHooks::g_opticalFrameIndex[controller];
       }
     }
@@ -514,11 +514,11 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
     if (ctx.state == CalibrationState::Start) {
       ctx.thresholdLedCount = currentLedCount + 3;
     }
-  } else if (GetHostTimestamp() - ctx.lastSync < 500000) {
+  } else if (GetMicroseconds() - ctx.lastSync < 500000) {
     // If we haven't tracked in the last half of a second, reset the calibration.
-    if (!isTracking && static_cast<int64_t>(GetHostTimestamp() - lastTrackedTimestamp) > 500000) {
+    if (!isTracking && static_cast<int64_t>(GetMicroseconds() - lastTrackedTimestamp) > 500000) {
       Util::DriverLog("[{}] Reset latency calibration due to controller not tracking. {}", controllerChar,
-                      static_cast<int64_t>(GetHostTimestamp() - lastTrackedTimestamp));
+                      static_cast<int64_t>(GetMicroseconds() - lastTrackedTimestamp));
       resetCalibration();
     }
   }
@@ -547,7 +547,7 @@ void logDeviceTrackingStateHook(void *session, int32_t deviceType, uint64_t time
     SenseController &senseController = SenseController::GetControllerByIsLeft(controller == 0 ? true : false);
     bool isTracking = (*trackingFlag == 9);
 
-    senseController.SetIsTracking(isTracking, GetHostTimestamp());
+    senseController.SetIsTracking(isTracking, GetMicroseconds());
   }
 
   logDeviceTrackingState(session, deviceType, timestamp, previousPose, previousMeta, currentPose, currentMeta);
@@ -782,7 +782,7 @@ void libpad_deviceThreadHook(PadContext *padContext) {
             }
           }
 
-          uint64_t nowMicroseconds = GetHostTimestamp();
+          uint64_t nowMicroseconds = GetMicroseconds();
           if (reportCount != 0) {
             for (uint32_t pktIdx = 1; pktIdx <= reportCount; pktIdx++) {
               size_t reportStride = isBt ? 0x4e : 0x40;

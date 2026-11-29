@@ -1,6 +1,8 @@
 #include "driver_interface/caesar_manager.h"
 #include "driver_interface/config_manager.h"
 #include "share_manager.h"
+
+#include "../common/util.h"
 #include "driver_host_proxy.h"
 #include "hmd2_gaze.h"
 #include "hmd_device_camera.h"
@@ -265,18 +267,6 @@ vr::DistortionCoordinates_t *sie__psvr2__HmdDevice__ComputeDistortionHook(void *
 
 #endif
 
-inline const int64_t GetHostTimestamp() {
-  static LARGE_INTEGER frequency{};
-  if (frequency.QuadPart == 0) {
-    QueryPerformanceFrequency(&frequency);
-  }
-
-  LARGE_INTEGER now;
-  QueryPerformanceCounter(&now);
-
-  return static_cast<int64_t>((static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart)) * 1e6);
-}
-
 void HmdDeviceHooks::UpdateGaze(void *pData, size_t dwSize) {
   if (eyeTrackingComponent == vr::k_ulInvalidInputComponentHandle) {
     return;
@@ -301,7 +291,7 @@ void HmdDeviceHooks::UpdateGaze(void *pData, size_t dwSize) {
 
   CaesarManager::getSingleton()->getIMUTimestampOffset(&hmdToHostOffset);
 
-  double timeOffset = ((static_cast<int64_t>(pGazeState->wearable.timestamp) + hmdToHostOffset) - GetHostTimestamp()) / 1e6;
+  double timeOffset = ((static_cast<int64_t>(pGazeState->wearable.timestamp) + hmdToHostOffset) - static_cast<int64_t>(GetMicroseconds())) / 1e6;
 
   (vr::VRDriverInput())->UpdateEyeTrackingComponent(eyeTrackingComponent, &eyeTrackingData, timeOffset);
 }

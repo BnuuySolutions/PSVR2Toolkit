@@ -160,7 +160,7 @@ void SenseController::SendToDevice() {
       }
     }
 
-    buffer.settings.timeStampMicrosecondsLastSend = static_cast<uint32_t>(GetHostTimestamp());
+    buffer.settings.timeStampMicrosecondsLastSend = static_cast<uint32_t>(GetMicroseconds());
 
     *crc = CalculateSenseCRC32(&buffer, sizeof(buffer) - sizeof(buffer.crc));
   }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.h"
+#include "../common/util.h"
 #include "driver_hooks/libpad_hooks.h"
 #include "write_file_async.h"
 
@@ -97,20 +98,6 @@ static_assert(sizeof(SenseControllerPCModePacket_t) == 0x30, "Size of SenseContr
 #pragma pack(pop)
 
 typedef std::array<int8_t, k_senseChunkSize> PCMBufferType;
-
-// The official driver calculates the host timestamp this way.
-// It simply converts QueryPerformanceCounter to unsigned 64bit microseconds.
-inline const uint64_t GetHostTimestamp() {
-  static LARGE_INTEGER frequency{};
-  if (frequency.QuadPart == 0) {
-    QueryPerformanceFrequency(&frequency);
-  }
-
-  LARGE_INTEGER now;
-  QueryPerformanceCounter(&now);
-
-  return static_cast<uint64_t>((static_cast<double>(now.QuadPart) / static_cast<double>(frequency.QuadPart)) * 1e6);
-}
 
 namespace psvr2_toolkit {
 class SenseController {

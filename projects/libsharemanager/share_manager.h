@@ -5,9 +5,13 @@
 
 #include <functional>
 #include <vector>
-#include <windows.h>
 #include <mutex>
 #include <condition_variable>
+#include <thread>
+
+#ifndef MAX_PATH
+#define MAX_PATH 260
+#endif
 
 class IIpcMutex;
 class IIpcEvent;
@@ -27,13 +31,6 @@ struct ProcessOwnedMutex {
 };
 
 #pragma pack(push, 1)
-
-struct EventStruct {
-  void *field2_0x10;
-  HANDLE *Evt;
-  HANDLE *Mtx;
-  char field27_0x30;
-};
 
 struct InputSlotMeta {
   uint32_t state;        // 0=Free, 1=Ready, 2=Reading, 3=Writing
@@ -364,8 +361,8 @@ struct VRSharedMemory {
 
       // Offset 0xFFC00
       struct {
-        double timestamps[11];
-        DWORD pids[11];
+        uint64_t timestamps[11];
+        uint32_t pids[11];
         uint32_t states[11];
       } watchdog;
 
@@ -479,8 +476,8 @@ enum ShareConfigIndex {
 enum ShareInstanceType { Other = 0, PSVR2Driver = 1, PSVR2Dialog = 2, PSVR2Overlay = 3, AsstAppDesk = 4, AsstAppVR = 5, MiniGUI = 6, VRTracker2PC = 7 };
 
 struct GlobalEventContext {
-  HANDLE *hMutex;
-  HANDLE *hEvent;
+  void **hMutex;
+  void **hEvent;
   uint64_t *pSharedFlags;
 
   std::vector<std::pair<std::function<void()>, uint64_t>> callbacks;
@@ -557,7 +554,7 @@ public:
   uint32_t WritePlayareaResult(this ShareManager &self, void *data);
   int WriteFwInfo2_0x9280(this ShareManager &self, void *data);
 
-  uint32_t WaitShareEvent(this ShareManager &self, int groupIdx, DWORD timeoutMs);
+  uint32_t WaitShareEvent(this ShareManager &self, int groupIdx, uint32_t timeoutMs);
 
   // Helpers for external consumers / driver hooks
   bool IsExiting() const { return m_exitThreads; }
@@ -621,16 +618,15 @@ public:
   DEF_WRITE_MEMCPY(WriteInitSetup_0xc73c)
 
 private:
-  uint8_t m_pad_offset0[8]; // Offset 0x0
-  HANDLE
-  *m_hConfigMutexes[16];               // Offset 0x8, size 128 bytes (0x80), ends at 0x88
+  uint8_t m_pad_offset0[8];            // Offset 0x0
+  void **m_hConfigMutexes[16];         // Offset 0x8, size 128 bytes (0x80), ends at 0x88
   uint8_t m_pad_offset88[0x2108];      // Pad from 0x88 to 0x2190
-  HANDLE *m_hEvents[SR_Max];           // Offset 0x2190, size 288 bytes (0x120), ends at 0x22b0
-  HANDLE *m_hMutexes[SR_Max];          // Offset 0x22b0, size 288 bytes (0x120), ends at 0x23d0
+  void **m_hEvents[SR_Max];            // Offset 0x2190, size 288 bytes (0x120), ends at 0x22b0
+  void **m_hMutexes[SR_Max];           // Offset 0x22b0, size 288 bytes (0x120), ends at 0x23d0
   GlobalEventContext *m_pEventContext; // Offset 0x23d0, size 8 bytes, ends at 0x23d8
-  HANDLE m_hSharedFileMapping;         // Offset 0x23d8, size 8 bytes, ends at 0x23e0
+  void *m_hSharedFileMapping;          // Offset 0x23d8, size 8 bytes, ends at 0x23e0
   VRSharedMemory *m_pMem;              // Offset 0x23e0, size 8 bytes, ends at 0x23e8
-  DWORD m_instanceType;                // Offset 0x23e8, size 4 bytes, ends at 0x23ec
+  uint32_t m_instanceType;             // Offset 0x23e8, size 4 bytes, ends at 0x23ec
   uint32_t m_inputSequences[3] = {0};  // Offset 0x23ec, size 12 bytes, ends at 0x23f8
   uint32_t m_poseSequences[3] = {0};   // Offset 0x23f8, size 12 bytes, ends at 0x2404
   uint32_t m_sequence[1] = {0};        // Offset 0x2404, size 4 bytes, ends at 0x2408
@@ -655,8 +651,8 @@ private:
   static ShareManager *s_instance;
   static bool s_isInitialized;
 
-  static unsigned __stdcall WorkerThread_Unconditional(void *pContext);
-  static unsigned __stdcall EvfWorkerThread_Conditional(void *pContext);
+  static void WorkerThread_Unconditional(GlobalEventContext *pEvtStruct);
+  static void EvfWorkerThread_Conditional(ShareManager *self);
   static bool ValidateConfig(int configId, const char *str);
   void InitializeConfig(this ShareManager &self);
   void LoadConfig(this ShareManager &self);
@@ -672,4 +668,7 @@ private:
 
   ProcessOwnedMutex m_libpadMutex;
   ProcessOwnedMutex m_shareMutexes[2];
+
+  std::thread m_workerThread;
+  std::thread m_evfThread;
 };

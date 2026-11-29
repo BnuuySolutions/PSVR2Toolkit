@@ -1,14 +1,19 @@
 #include "share_manager.h"
 
 #include "cross_ipc.h"
+#include "util.h"
+
+#if defined(_WIN32)
+#include <windows.h>
+#include <shlobj.h>
+#endif
 
 #include <atomic>
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <process.h>
-#include <shlobj.h>
 #include <stdexcept>
 #include <thread>
 
@@ -72,8 +77,9 @@ public:
     {
       std::lock_guard<std::mutex> lock(m_queueMtx);
       m_requests.push_back(req);
+      m_woken = true;
     }
-    SetEvent(m_hWakeEvent);
+    m_wakeCv.notify_one();
   }
 
   void Shutdown() {
@@ -82,32 +88,30 @@ public:
       std::lock_guard<std::mutex> lock(m_queueMtx);
       Request req = {ACT_EXIT, nullptr, nullptr, nullptr, nullptr, nullptr};
       m_requests.push_back(req);
+      m_woken = true;
     }
-    SetEvent(m_hWakeEvent);
+    m_wakeCv.notify_one();
     if (m_thread.joinable()) {
       m_thread.join();
-    }
-    if (m_hWakeEvent) {
-      CloseHandle(m_hWakeEvent);
-      m_hWakeEvent = nullptr;
     }
   }
 
 private:
   ProcessOwnedMutexManager() {
-    m_hWakeEvent = CreateEventA(NULL, FALSE, FALSE, NULL);
     m_exiting = false;
+    m_woken = false;
     m_thread = std::thread(&ProcessOwnedMutexManager::ThreadLoop, this);
   }
 
   ~ProcessOwnedMutexManager() {
     m_exiting = true;
+    {
+      std::lock_guard<std::mutex> lock(m_queueMtx);
+      m_woken = true;
+    }
+    m_wakeCv.notify_one();
     if (m_thread.joinable()) {
       m_thread.detach();
-    }
-    if (m_hWakeEvent) {
-      CloseHandle(m_hWakeEvent);
-      m_hWakeEvent = nullptr;
     }
   }
 
@@ -124,16 +128,20 @@ private:
     std::vector<Request> pendingLocks;
 
     while (!m_exiting) {
-      DWORD timeout = pendingLocks.empty() ? INFINITE : 5;
-      WaitForSingleObject(m_hWakeEvent, timeout);
-
-      if (m_exiting) {
-        break;
-      }
-
       std::vector<Request> localRequests;
       {
-        std::lock_guard<std::mutex> lock(m_queueMtx);
+        std::unique_lock<std::mutex> lock(m_queueMtx);
+        if (pendingLocks.empty()) {
+          m_wakeCv.wait(lock, [this]() { return m_woken || m_exiting; });
+        } else {
+          m_wakeCv.wait_for(lock, std::chrono::milliseconds(5), [this]() { return m_woken || m_exiting; });
+        }
+        m_woken = false;
+
+        if (m_exiting) {
+          break;
+        }
+
         localRequests = std::move(m_requests);
         m_requests.clear();
       }
@@ -191,8 +199,9 @@ private:
   }
 
   std::mutex m_queueMtx;
+  std::condition_variable m_wakeCv;
   std::vector<Request> m_requests;
-  HANDLE m_hWakeEvent;
+  bool m_woken;
   std::thread m_thread;
   std::atomic<bool> m_exiting;
 };
@@ -312,29 +321,19 @@ ShareManager::~ShareManager() {
   m_exitThreads = true;
 
   if (m_pEventContext) {
-    HANDLE hThread = nullptr;
-    if (m_pEventContext->threadInfo) {
-      DuplicateHandle(GetCurrentProcess(), *reinterpret_cast<HANDLE *>(m_pEventContext->threadInfo), GetCurrentProcess(), &hThread, 0, FALSE,
-                      DUPLICATE_SAME_ACCESS);
-    }
-
     m_pEventContext->exitFlag = 1;
     if (m_ipcEvents[SR_Evf]) {
       IpcEvent_Set(m_ipcEvents[SR_Evf]);
     }
-
-    if (hThread) {
-      WaitForSingleObject(hThread, INFINITE);
-      CloseHandle(hThread);
-    }
-    m_pEventContext = nullptr;
   }
 
-  if (m_hConfigMutexes[SC_Max]) {
-    HANDLE hThread = *reinterpret_cast<HANDLE *>(m_hConfigMutexes[SC_Max]);
-    if (hThread && hThread != INVALID_HANDLE_VALUE) {
-      WaitForSingleObject(hThread, INFINITE);
-    }
+  if (m_workerThread.joinable()) {
+    m_workerThread.join();
+  }
+  m_pEventContext = nullptr;
+
+  if (m_evfThread.joinable()) {
+    m_evfThread.join();
   }
 
   ProcessOwnedMutexManager::GetInstance().Shutdown();
@@ -368,11 +367,7 @@ ShareManager::~ShareManager() {
         m_hConfigMutexes[i] = nullptr;
       }
     } else if (i == SC_Max) {
-      if (m_hConfigMutexes[SC_Max]) {
-        CloseHandle(*reinterpret_cast<HANDLE *>(m_hConfigMutexes[SC_Max]));
-        operator delete(m_hConfigMutexes[SC_Max]);
-        m_hConfigMutexes[SC_Max] = nullptr;
-      }
+      m_hConfigMutexes[SC_Max] = nullptr;
     }
   }
   if (m_ipcSharedMemory) {
@@ -439,25 +434,12 @@ void ShareManager::Initialize(this ShareManager &self, ShareInstanceType instanc
   pCtx->hEvent = self.m_hEvents[SR_Evf];
   pCtx->pSharedFlags = reinterpret_cast<uint64_t *>(reinterpret_cast<uint8_t *>(self.m_pMem) + 0x110C200);
   pCtx->exitFlag = '\0';
+  pCtx->threadInfo = nullptr;
   pCtx->ipcMutex = self.m_ipcMutexes[SR_Evf];
   pCtx->ipcEvent = self.m_ipcEvents[SR_Evf];
 
-  void *threadInfo1 = operator new(0x10);
-  if (threadInfo1) {
-    void *threadContext1 = operator new(0x8);
-    if (threadContext1) {
-      *reinterpret_cast<GlobalEventContext **>(threadContext1) = pCtx;
-    }
-    unsigned int threadId;
-    uintptr_t hThread = _beginthreadex(nullptr, 0, &ShareManager::WorkerThread_Unconditional, threadContext1, 0, &threadId);
-    *reinterpret_cast<uintptr_t *>(threadInfo1) = hThread;
-    *reinterpret_cast<unsigned int *>(reinterpret_cast<uint8_t *>(threadInfo1) + 8) = threadId;
-    pCtx->threadInfo = threadInfo1;
-  } else {
-    pCtx->threadInfo = nullptr;
-  }
-
   self.m_pEventContext = pCtx;
+  self.m_workerThread = std::thread(&ShareManager::WorkerThread_Unconditional, pCtx);
 
   uint8_t *memBase = reinterpret_cast<uint8_t *>(self.m_pMem);
 
@@ -511,33 +493,17 @@ void ShareManager::Initialize(this ShareManager &self, ShareInstanceType instanc
   if (self.m_instanceType == 1 || self.m_instanceType == 4) {
     self.LoadConfig();
 
-    void *threadInfo2 = operator new(0x10);
-    if (threadInfo2) {
-      void *threadContext2 = operator new(0x8);
-      if (threadContext2) {
-        *reinterpret_cast<ShareManager **>(threadContext2) = &self;
-      }
-      unsigned int threadId;
-      uintptr_t hThread = _beginthreadex(nullptr, 0, &ShareManager::EvfWorkerThread_Conditional, threadContext2, 0, &threadId);
-      if (hThread == 0) {
-        std::abort();
-      }
-      *reinterpret_cast<uintptr_t *>(threadInfo2) = hThread;
-      *reinterpret_cast<unsigned int *>(reinterpret_cast<uint8_t *>(threadInfo2) + 8) = threadId;
-      self.m_hConfigMutexes[11] = reinterpret_cast<HANDLE *>(threadInfo2);
-    }
+#if defined(_WIN32)
+    self.m_evfThread = std::thread(&ShareManager::EvfWorkerThread_Conditional, &self);
+#endif
   }
 
   *reinterpret_cast<uint16_t *>(memBase + 0x18) = 0x29;
 
-  LARGE_INTEGER qpcFreq, qpcCount;
-  QueryPerformanceFrequency(&qpcFreq);
-  QueryPerformanceCounter(&qpcCount);
-
-  double timestamp = (static_cast<double>(qpcCount.QuadPart) / static_cast<double>(qpcFreq.QuadPart)) * 1000000.0;
-
-  self.m_pMem->watchdog.timestamps[self.m_instanceType] = timestamp;
+#if defined(_WIN32)
+  self.m_pMem->watchdog.timestamps[self.m_instanceType] = GetMicroseconds();
   self.m_pMem->watchdog.pids[self.m_instanceType] = GetCurrentProcessId();
+#endif
   self.m_pMem->watchdog.states[self.m_instanceType] = 0x29;
 }
 
@@ -573,7 +539,7 @@ void ShareManager::WaitDynamicEvent(GlobalEventContext **ppCtx) {
         signaled = IpcEvent_Wait(pCtx->ipcEvent, 100);
         IpcEvent_Reset(pCtx->ipcEvent);
       } else {
-        Sleep(100);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
       }
       if (!signaled)
         continue;
@@ -649,7 +615,7 @@ void ShareManager::WriteConfigString(this ShareManager &self, int configId, cons
   uint32_t &counter = self.m_pMem->configs_9e00.str_configs[configId].counter;
   char *strData = self.m_pMem->configs_9e00.str_configs[configId].stringData;
 
-  strncpy_s(strData, 264, str.c_str(), _TRUNCATE);
+  snprintf(strData, 264, "%s", str.c_str());
 
   counter += 1;
 
@@ -673,7 +639,7 @@ int ShareManager::ReadLogStrings(this ShareManager &self, long long destAddress,
     destEntry[2] = meta.length;
     destEntry[3] = meta.pad;
 
-    strncpy_s(reinterpret_cast<char *>(destEntry + 4), 0x100, self.m_pMem->logs.log_strings[tail], meta.length);
+    snprintf(reinterpret_cast<char *>(destEntry + 4), 0x100, "%.*s", meta.length, self.m_pMem->logs.log_strings[tail]);
     destEntry[258] = 0;
 
     tail++;
@@ -738,12 +704,14 @@ void ShareManager::ReadIntConfigSafe(this ShareManager &self, int configId, int 
 }
 
 uint64_t ShareManager::UpdateProcessExitCodes(this ShareManager &self, void *outData) {
+#if defined(_WIN32)
   self.Lock(SR_Common);
+  uint32_t currentPid = GetCurrentProcessId();
   for (int i = 0; i < SC_Max; i++) {
-    DWORD pid = self.m_pMem->watchdog.pids[i];
-    if (pid != 0 && pid != GetCurrentProcessId()) {
-      HANDLE hProcess = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, pid);
+    uint32_t pid = self.m_pMem->watchdog.pids[i];
+    if (pid != 0 && pid != currentPid) {
       bool shouldClear = true;
+      HANDLE hProcess = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, pid);
       if (hProcess) {
         DWORD exitCode;
         if (GetExitCodeProcess(hProcess, &exitCode)) {
@@ -759,9 +727,15 @@ uint64_t ShareManager::UpdateProcessExitCodes(this ShareManager &self, void *out
       }
     }
   }
-  memcpy(outData, self.m_pMem->watchdog.timestamps, 176);
+  if (outData) {
+    memcpy(outData, self.m_pMem->watchdog.timestamps, 176);
+  }
   self.Unlock(SR_Common);
   return 0;
+#else
+  fprintf(stderr, "[ShareManager] Warning: UpdateProcessExitCodes is not supported on this platform\n");
+  return 0;
+#endif
 }
 
 uint32_t ShareManager::ReadCommon_0x10(this ShareManager &self, uint64_t *outData) {
@@ -1348,7 +1322,7 @@ int ShareManager::WriteFwInfo2_0x9280(this ShareManager &self, void *data) {
   return cnt;
 }
 
-uint32_t ShareManager::WaitShareEvent(this ShareManager &self, int groupIdx, DWORD timeoutMs) {
+uint32_t ShareManager::WaitShareEvent(this ShareManager &self, int groupIdx, uint32_t timeoutMs) {
   if (groupIdx < 0 || groupIdx >= SR_Max || !self.m_ipcEvents[groupIdx])
     return 0xFFFFFFFF;
   bool success = IpcEvent_Wait(self.m_ipcEvents[groupIdx], timeoutMs);
@@ -1446,29 +1420,18 @@ IMPL_WRITE_MEMCPY(WriteTelPcInfo_0xc600, 32, tel_pc_c600, ctr, data, sizeof(self
 IMPL_READ_MEMCPY_RET(ReadInitSetup_0xc73c, 34, init_setup_c73c, ctr, data, sizeof(self.m_pMem->init_setup_c73c.data))
 IMPL_WRITE_MEMCPY(WriteInitSetup_0xc73c, 34, init_setup_c73c, ctr, data, sizeof(self.m_pMem->init_setup_c73c.data))
 
-unsigned __stdcall ShareManager::WorkerThread_Unconditional(void *pContext) {
-  GlobalEventContext *pEvtStruct = *reinterpret_cast<GlobalEventContext **>(pContext);
-  delete reinterpret_cast<GlobalEventContext **>(pContext);
-
+void ShareManager::WorkerThread_Unconditional(GlobalEventContext *pEvtStruct) {
   if (pEvtStruct) {
     ShareManager::WaitDynamicEvent(&pEvtStruct);
-    if (pEvtStruct->threadInfo) {
-      CloseHandle(*reinterpret_cast<HANDLE *>(pEvtStruct->threadInfo));
-      operator delete(pEvtStruct->threadInfo);
-    }
     delete pEvtStruct;
   }
-
-  return 0;
 }
 
-unsigned __stdcall ShareManager::EvfWorkerThread_Conditional(void *pContext) {
-  ShareManager *self = *reinterpret_cast<ShareManager **>(pContext);
-
-  delete reinterpret_cast<ShareManager **>(pContext);
+void ShareManager::EvfWorkerThread_Conditional(ShareManager *self) {
   if (!self)
-    return 0;
+    return;
 
+#if defined(_WIN32)
   char sharedMemBuffer[256];
 
   while (!self->m_exitThreads) {
@@ -1478,19 +1441,20 @@ unsigned __stdcall ShareManager::EvfWorkerThread_Conditional(void *pContext) {
       std::string sharedStr;
       self->ReadStringConfig(i, sharedStr);
 
-      strncpy_s(sharedMemBuffer, sizeof(sharedMemBuffer), sharedStr.c_str(), _TRUNCATE);
+      snprintf(sharedMemBuffer, sizeof(sharedMemBuffer), "%s", sharedStr.c_str());
 
       if (strncmp(map.CachedValue, sharedMemBuffer, sizeof(map.CachedValue)) != 0) {
         WritePrivateProfileStringA(map.AppName, map.KeyName, sharedMemBuffer, self->m_configIniPath);
 
-        strncpy_s(map.CachedValue, sizeof(map.CachedValue), sharedMemBuffer, _TRUNCATE);
+        snprintf(map.CachedValue, sizeof(map.CachedValue), "%s", sharedMemBuffer);
       }
     }
 
-    Sleep(1000);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
   }
-
-  return 0;
+#else
+  fprintf(stderr, "[ShareManager] Warning: EvfWorkerThread_Conditional is not supported on this platform\n");
+#endif
 }
 
 bool ShareManager::ValidateConfig(int configId, const char *str) {
@@ -1535,13 +1499,14 @@ void ShareManager::InitializeConfig(this ShareManager &self) {
   self.m_configMappings[SC_BluetoothNotification] = {"Controller", "BluetoothNotification", "1"};
   self.m_configMappings[SC_Status] = {"Controller", "Status", "0"};
 
+#if defined(_WIN32)
   char szPath[MAX_PATH];
   if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, szPath))) {
     std::string dirPath = std::string(szPath) + "\\Sony\\PlayStation VR2";
     SHCreateDirectoryExA(NULL, dirPath.c_str(), NULL);
 
     std::string iniPath = dirPath + "\\config.ini";
-    strncpy_s(self.m_configIniPath, sizeof(self.m_configIniPath), iniPath.c_str(), _TRUNCATE);
+    snprintf(self.m_configIniPath, sizeof(self.m_configIniPath), "%s", iniPath.c_str());
 
     // Check if the file exists, if not create it empty
     DWORD dwAttrib = GetFileAttributesA(iniPath.c_str());
@@ -1555,6 +1520,10 @@ void ShareManager::InitializeConfig(this ShareManager &self) {
   } else {
     snprintf(self.m_configIniPath, sizeof(self.m_configIniPath), "\\Sony\\PlayStation VR2\\config.ini");
   }
+#else
+  self.m_configIniPath[0] = '\0';
+  fprintf(stderr, "[ShareManager] Warning: InitializeConfig INI setup is not supported on this platform\n");
+#endif
 
   self.m_exitThreads = false;
 
@@ -1564,6 +1533,7 @@ void ShareManager::InitializeConfig(this ShareManager &self) {
 }
 
 void ShareManager::LoadConfig(this ShareManager &self) {
+#if defined(_WIN32)
   char tempBuffer[256];
   std::string sharedStr;
 
@@ -1579,7 +1549,7 @@ void ShareManager::LoadConfig(this ShareManager &self) {
     // If the INI config is empty or invalid, fall back to default
     if (tempBuffer[0] == '\0' || !ValidateConfig(i, tempBuffer)) {
       WritePrivateProfileStringA(map.AppName, map.KeyName, map.DefaultValue, self.m_configIniPath);
-      strncpy_s(tempBuffer, sizeof(tempBuffer), map.DefaultValue, _TRUNCATE);
+      snprintf(tempBuffer, sizeof(tempBuffer), "%s", map.DefaultValue);
     }
 
     // Read current shared memory config
@@ -1589,11 +1559,14 @@ void ShareManager::LoadConfig(this ShareManager &self) {
     // If shared memory config is empty or invalid, write INI config to shared memory
     if (sharedStr.empty() || !ValidateConfig(i, sharedStr.c_str())) {
       self.WriteConfigString(i, tempBuffer);
-      strncpy_s(map.CachedValue, sizeof(map.CachedValue), tempBuffer, _TRUNCATE);
+      snprintf(map.CachedValue, sizeof(map.CachedValue), "%s", tempBuffer);
     } else {
-      strncpy_s(map.CachedValue, sizeof(map.CachedValue), sharedStr.c_str(), _TRUNCATE);
+      snprintf(map.CachedValue, sizeof(map.CachedValue), "%s", sharedStr.c_str());
     }
   }
+#else
+  fprintf(stderr, "[ShareManager] Warning: LoadConfig is not supported on this platform\n");
+#endif
 }
 
 void ShareManager::Lock(int idx) {
