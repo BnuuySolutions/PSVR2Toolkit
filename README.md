@@ -28,7 +28,7 @@ Unofficial modification for the official PlayStation VR2 driver/app, which aims 
 
 For developers, we also have our own API library, which allows you to take full advantage of these features.
 
-\* Certain features require [jailbreaking your headset](https://github.com/BnuuySolutions/PSVR2Toolkit/wiki/Jailbreaking-your-headset), which carries potential risks (such as bricking or damaging your headset, although we have never encountered this in our testing). Currently, the only features requiring a jailbreak are headset vibration and eye-tracking camera feed. **Jailbreaking is entirely optional** if you don't need these features.
+\* Certain features require [jailbreaking your headset](https://github.com/BnuuySolutions/PSVR2Toolkit/wiki/Jailbreaking-your-headset), which carries potential risks (such as bricking or damaging your headset, although we have never encountered this in our testing). Currently, the only features requiring a jailbreak are headset vibration and/or eye-tracking camera feed (the built-in eye tracking and calibration does not require jailbreaking). **Jailbreaking is entirely optional** if you don't need these features.
 
 ## [Installation Guide](https://github.com/BnuuySolutions/PSVR2Toolkit/wiki/Installation)
 
