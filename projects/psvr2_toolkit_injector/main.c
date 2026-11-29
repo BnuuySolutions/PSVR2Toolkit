@@ -14,5 +14,10 @@ int main(int argc, char *argv[]) {
     threadId
   );
 
+  for (int i = 0; i < 10; i++) {
+    Sleep(200);
+    PostThreadMessage(threadId, WM_USER + 727, 0, (LPARAM)hook);
+  }
+
   return 0;
 }
