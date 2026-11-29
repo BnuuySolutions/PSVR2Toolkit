@@ -4,6 +4,10 @@
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved) {
   // Temporary until we have actual DFR hooking code.
   if (dwReason == DLL_PROCESS_ATTACH) {
+    wchar_t dllName[MAX_PATH];
+    GetModuleFileNameW(hModule, dllName, MAX_PATH);
+    LoadLibraryW(dllName);
+
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(NULL, path, MAX_PATH);
 
@@ -29,14 +33,14 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved) {
 __declspec(dllexport) LRESULT CALLBACK HookProc(int code, WPARAM wParam, LPARAM lParam) {
   static BOOL hooked = TRUE;
 
-  if (code >= 0 && lParam) {
+  //if (code >= 0 && lParam) {
     MSG *msg = (MSG *)lParam;
 
     if (hooked && msg->message == (WM_USER + 727)) {
       UnhookWindowsHookEx((HHOOK)msg->lParam);
       hooked = FALSE;
     }
-  }
+  //}
 
   return CallNextHookEx(NULL, code, wParam, lParam);
 }
