@@ -37,13 +37,13 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved) {
   return TRUE;
 }
 
-__declspec(dllexport) LRESULT CALLBACK HookProc(int code, WPARAM wParam, LPARAM lParam) {
+__declspec(dllexport) LRESULT CALLBACK dummy_debug_proc(int code, WPARAM wParam, LPARAM lParam) {
   static BOOL hooked = TRUE;
 
   //if (code >= 0 && lParam) {
     MSG *msg = (MSG *)lParam;
 
-    if (hooked && msg->message == (WM_USER + 727)) {
+    if (hooked && msg->message == (WM_USER + 432)) {
       UnhookWindowsHookEx((HHOOK)msg->lParam);
       hooked = FALSE;
     }
