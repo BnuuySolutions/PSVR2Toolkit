@@ -2,10 +2,27 @@
 #include <shlwapi.h>
 #include <wchar.h>
 
+BOOL EndsWithIgnoreCase(const wchar_t *str, const wchar_t *suffix) {
+  size_t strLen = wcslen(str);
+  size_t suffixLen = wcslen(suffix);
+
+  return strLen >= suffixLen && _wcsicmp(str + strLen - suffixLen, suffix) == 0;
+}
+
 // Temporary until we have actual DFR hooking code.
 BOOL RealDllMain(void) {
   wchar_t path[MAX_PATH];
   GetModuleFileNameW(NULL, path, MAX_PATH);
+
+  if (EndsWithIgnoreCase(path, L"steam.exe") ||
+      EndsWithIgnoreCase(path, L"vrstartup.exe") ||
+      EndsWithIgnoreCase(path, L"vrcompositor.exe") ||
+      EndsWithIgnoreCase(path, L"vrdashboard.exe") ||
+      EndsWithIgnoreCase(path, L"vrwebhelper.exe"))
+  {
+    // blacklist
+    return TRUE;
+  }
 
   wchar_t *name = wcsrchr(path, L'\\');
   if (name != NULL) {
