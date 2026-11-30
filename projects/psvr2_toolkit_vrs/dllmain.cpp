@@ -51,7 +51,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved) {
         EndsWithIgnoreCase(path, L"vrstartup.exe") ||
         EndsWithIgnoreCase(path, L"vrcompositor.exe") ||
         EndsWithIgnoreCase(path, L"vrdashboard.exe") ||
-        EndsWithIgnoreCase(path, L"vrwebhelper.exe"))
+        EndsWithIgnoreCase(path, L"vrwebhelper.exe") ||
+        EndsWithIgnoreCase(path, L"steamwebhelper.exe"))
     {
       // blacklist
       return TRUE;
