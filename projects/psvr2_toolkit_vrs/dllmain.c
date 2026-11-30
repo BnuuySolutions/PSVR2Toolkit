@@ -22,7 +22,7 @@ BOOL RealDllMain(void) {
 
   MessageBoxW(NULL, message, L"[TEMP] PlayStation VR2 Toolkit", MB_OK);
 
-  return FALSE;
+  return TRUE;
 }
 
 FARPROC HmdSystemFactory_orig = 0;
