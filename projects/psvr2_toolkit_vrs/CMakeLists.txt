@@ -6,4 +6,5 @@ add_library(psvr2_toolkit_vrs SHARED
   vrclient_x64.asm
   vrclient_x64.def
 )
+target_link_libraries(psvr2_toolkit_vrs PRIVATE shlwapi)
 set_target_properties(psvr2_toolkit_vrs PROPERTIES OUTPUT_NAME vrclient_x64)

@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <shlwapi.h>
 #include <wchar.h>
 
 // Temporary until we have actual DFR hooking code.
@@ -32,9 +33,20 @@ void HmdSystemFactory_new(void);
 void VRClientCoreFactory_new(void);
 void xrNegotiateLoaderRuntimeInterface_new(void);
 
+extern IMAGE_DOS_HEADER __ImageBase;
+
 BOOL DllInit(void) {
-  // TEMP
-  HMODULE hModule = LoadLibraryExW(L"vrclient_x64_orig.dll", NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+  wchar_t pszVrClientX64DllPath[MAX_PATH] = {0};
+  wchar_t pszPath[MAX_PATH] = {0};
+  DWORD dwLength = GetModuleFileNameW((HINSTANCE)&__ImageBase, pszPath, MAX_PATH);
+  if (dwLength > 0 && dwLength < MAX_PATH) {
+    if (PathRemoveFileSpecW(pszPath)) {
+      if (!PathCombineW(pszVrClientX64DllPath, pszPath, L"vrclient_x64_orig.dll")) {
+        return FALSE;
+      }
+    }
+  }
+  HMODULE hModule = LoadLibraryW(pszVrClientX64DllPath);
   if (!hModule) {
     return FALSE;
   }
