@@ -405,10 +405,10 @@ void ShareManager::Initialize(this ShareManager &self, ShareInstanceType instanc
     self.m_ipcMutexes[i] = CreateIpcMutex(SharedResourceNames[i][1]);
 
     void *rawEvt = IpcEvent_GetNativeHandle(self.m_ipcEvents[i]);
-    self.m_hEvents[i] = rawEvt ? new HANDLE(reinterpret_cast<HANDLE>(rawEvt)) : nullptr;
+    self.m_hEvents[i] = rawEvt ? new void *(rawEvt) : nullptr;
 
     void *rawMtx = IpcMutex_GetNativeHandle(self.m_ipcMutexes[i]);
-    self.m_hMutexes[i] = rawMtx ? new HANDLE(reinterpret_cast<HANDLE>(rawMtx)) : nullptr;
+    self.m_hMutexes[i] = rawMtx ? new void *(rawMtx) : nullptr;
   }
 
   self.m_libpadMutex.ipcMutex = self.m_ipcMutexes[SR_LibpadAccess];
@@ -419,7 +419,7 @@ void ShareManager::Initialize(this ShareManager &self, ShareInstanceType instanc
   if (self.m_ipcSharedMemory) {
     self.m_pMem = reinterpret_cast<VRSharedMemory *>(IpcSharedMemory_Map(self.m_ipcSharedMemory));
     void *rawShm = IpcSharedMemory_GetNativeHandle(self.m_ipcSharedMemory);
-    self.m_hSharedFileMapping = rawShm ? reinterpret_cast<HANDLE>(rawShm) : nullptr;
+    self.m_hSharedFileMapping = rawShm;
   } else {
     self.m_pMem = nullptr;
     self.m_hSharedFileMapping = nullptr;
@@ -485,7 +485,7 @@ void ShareManager::Initialize(this ShareManager &self, ShareInstanceType instanc
     self.m_ipcConfigMutexes[i] = CreateIpcMutex(configName);
 
     void *rawMtx = IpcMutex_GetNativeHandle(self.m_ipcConfigMutexes[i]);
-    self.m_hConfigMutexes[i] = rawMtx ? new HANDLE(reinterpret_cast<HANDLE>(rawMtx)) : nullptr;
+    self.m_hConfigMutexes[i] = rawMtx ? new void *(rawMtx) : nullptr;
   }
 
   self.InitializeConfig();
