@@ -7,8 +7,8 @@
 #define DoubleAmp(Value) StringChange(Value, "&", "&&")
 #define EscapeConstArgument(Value) StringChange(StringChange(StringChange(Value, "%", "%25"), ",", "%2c"), "}", "%7d")
 
-#ifndef ArtifactsDir
-  #define ArtifactsDir MyAppRootDir + "\out\build\x64-release\bin"
+#ifndef BuildDir
+  #define BuildDir MyAppRootDir + "\out\build\x64-release\bin"
 #endif
 
 [Setup]
@@ -28,7 +28,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 SetupArchitecture=x64
 DisableProgramGroupPage=yes
 LicenseFile={#MyAppRootDir}\LICENSE
-OutputDir={#ArtifactsDir}\setup
+OutputDir={#BuildDir}
 OutputBaseFilename=Install PlayStation VR2 Toolkit
 SolidCompression=yes
 WizardStyle=modern dynamic
@@ -40,9 +40,9 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#ArtifactsDir}\driver_playstation_vr2.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ArtifactsDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ArtifactsDir}\SDL3.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\driver_playstation_vr2.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\SDL3.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files.
 
 [Icons]

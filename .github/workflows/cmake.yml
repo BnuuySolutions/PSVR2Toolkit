@@ -59,7 +59,7 @@ jobs:
       uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
       with:
         path: innosetup/setup.iss
-        options: /DArtifactsDir=${{env.ARTIFACTS_DIR}}
+        options: /DBuildDir=${{github.workspace}}/build/bin/${{env.BUILD_TYPE}}
         install_latest: true
 
     - name: Copy artifacts from bin (Windows)
