@@ -56,7 +56,7 @@ jobs:
 
     - name: Build setup (Windows, Unsigned)
       if: runner.os == 'Windows'
-      uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+      uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
       with:
         path: innosetup/setup.iss
         options: /O+ /DOutputPath="${{env.ARTIFACTS_DIR}}"
