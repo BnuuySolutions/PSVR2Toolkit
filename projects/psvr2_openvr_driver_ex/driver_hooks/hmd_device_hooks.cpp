@@ -182,10 +182,10 @@ vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unO
     vr::VRProperties()->SetProperty(ulPropertyContainer, vr::Prop_CameraDistortionFunction_Int32_Array, &cameraDistortionFunction,
                                     sizeof(cameraDistortionFunction), vr::k_unInt32PropertyTag);
 
-    float cameraDistortionCoeffs[2][vr::k_unMaxDistortionFunctionParameters];
-    memcpy(cameraDistortionCoeffs, pHmdDeviceCamera->fittedCoefficients, sizeof(cameraDistortionCoeffs));
+    double cameraDistortionCoeffs[4][vr::k_unMaxDistortionFunctionParameters];
+    memcpy(cameraDistortionCoeffs, pHmdDeviceCamera->fittedCoefficients, sizeof(pHmdDeviceCamera->fittedCoefficients));
     vr::VRProperties()->SetProperty(ulPropertyContainer, vr::Prop_CameraDistortionCoefficients_Float_Array, cameraDistortionCoeffs,
-                                    sizeof(cameraDistortionCoeffs), vr::k_unDoublePropertyTag);
+                                    sizeof(cameraDistortionCoeffs), vr::k_unFloatPropertyTag);
 
     vr::HmdVector4_t whiteBalance[2] = {{1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
     vr::VRProperties()->SetProperty(ulPropertyContainer, vr::Prop_CameraWhiteBalance_Vector4_Array, whiteBalance, sizeof(whiteBalance),

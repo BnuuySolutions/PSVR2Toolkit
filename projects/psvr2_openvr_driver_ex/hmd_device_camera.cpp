@@ -313,7 +313,7 @@ bool HmdDeviceCamera::GetCameraDistortion(uint32_t nCameraIndex, float flInputU,
 
   const auto &calib = m_calibration[nCameraIndex];
 
-  // The center seems to be from the right for the right eye. Weird.
+  // With SteamVR room view, the center seems to be from the right for the right eye. Weird.
   const float cx = nCameraIndex == 0 ? calib.cx : (IMAGE_WIDTH - calib.cx);
   const float cy = calib.cy;
 
@@ -339,7 +339,7 @@ bool HmdDeviceCamera::GetCameraProjection(uint32_t nCameraIndex, vr::EVRTrackedC
   const float fx = calib.fx;
   const float fy = calib.fy;
 
-  // The center seems to be from the right for the right eye. Weird.
+  // With SteamVR room view, the center seems to be from the right for the right eye. Weird.
   const float cx = nCameraIndex == 0 ? calib.cx : (IMAGE_WIDTH - calib.cx);
   const float cy = calib.cy;
   const float image_width = IMAGE_WIDTH * 2.0f;
@@ -389,41 +389,24 @@ bool HmdDeviceCamera::GetCameraIntrinsics(uint32_t nCameraIndex, vr::EVRTrackedC
   if (nCameraIndex >= 2)
     return false;
 
+  // TODO: How should we *really* handle eFrameType?
+
   const auto &calib = m_calibration[nCameraIndex];
-  float fx = calib.fx;
-  float fy = calib.fy;
-  float cx = calib.cx;
-  float cy = calib.cy;
 
-  if (eFrameType == vr::VRTrackedCameraFrameType_Distorted) {
-    if (pFocalLength) {
-      pFocalLength->v[0] = fx;
-      pFocalLength->v[1] = fy;
-    }
-    if (pCenter) {
-      pCenter->v[0] = cx;
-      pCenter->v[1] = cy;
-    }
-    if (peDistortionType)
-      *peDistortionType = vr::VRDistortionFunctionType_Extended_FTheta;
-    if (rCoefficients)
-      std::memcpy(rCoefficients, fittedCoefficients[nCameraIndex], sizeof(double) * 8);
-  } else {
-    if (pFocalLength) {
-      pFocalLength->v[0] = fx / k_ZoomFactor;
-      pFocalLength->v[1] = fy / k_ZoomFactor;
-    }
-
-    if (pCenter) {
-      pCenter->v[0] = cx;
-      pCenter->v[1] = cy;
-    }
-
-    if (peDistortionType)
-      *peDistortionType = vr::VRDistortionFunctionType_None;
-    if (rCoefficients)
-      std::memcpy(rCoefficients, fittedCoefficients[nCameraIndex], sizeof(double) * 8);
+  if (pFocalLength) {
+    pFocalLength->v[0] = calib.fx;
+    pFocalLength->v[1] = calib.fx;
   }
+
+  if (pCenter) {
+    pCenter->v[0] = calib.cx;
+    pCenter->v[1] = calib.cy;
+  }
+
+  if (peDistortionType)
+    *peDistortionType = vr::VRDistortionFunctionType_Extended_FTheta;
+  if (rCoefficients)
+    std::memcpy(rCoefficients, fittedCoefficients[nCameraIndex], sizeof(double) * 8);
 
   return true;
 }
