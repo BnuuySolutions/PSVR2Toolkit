@@ -54,6 +54,13 @@ jobs:
     - name: Build
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
+    - name: Build setup (Windows, Unsigned)
+      if: runner.os == 'Windows'
+      uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+      with:
+        path: innosetup/setup.iss
+        options: /O+ /DOutputPath="${{env.ARTIFACTS_DIR}}"
+
     - name: Copy artifacts from bin (Windows)
       if: runner.os == 'Windows'
       run: mkdir -p ${{env.ARTIFACTS_DIR}} && cp -r ${{github.workspace}}/build/bin/${{env.BUILD_TYPE}}/* ${{env.ARTIFACTS_DIR}}
