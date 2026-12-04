@@ -54,17 +54,17 @@ jobs:
     - name: Build
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
+    - name: Copy artifacts from bin (Windows)
+      if: runner.os == 'Windows'
+      run: mkdir -p ${{env.ARTIFACTS_DIR}} && cp -r ${{github.workspace}}/build/bin/${{env.BUILD_TYPE}}/* ${{env.ARTIFACTS_DIR}}
+
     - name: Build setup (Windows, Unsigned)
       if: runner.os == 'Windows'
       uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
       with:
         path: innosetup/setup.iss
-        options: /DBuildDir=${{github.workspace}}/build/bin/${{env.BUILD_TYPE}}
+        options: /DBuildDir=${{env.ARTIFACTS_DIR}}
         install_latest: true
-
-    - name: Copy artifacts from bin (Windows)
-      if: runner.os == 'Windows'
-      run: mkdir -p ${{env.ARTIFACTS_DIR}} && cp -r ${{github.workspace}}/build/bin/${{env.BUILD_TYPE}}/* ${{env.ARTIFACTS_DIR}}
 
     - name: Copy artifacts from bin (Linux)
       if: runner.os == 'Linux'
@@ -95,3 +95,35 @@ jobs:
         github-artifact-id: ${{ steps.upload-artifacts.outputs.artifact-id }}
         wait-for-completion: true
         output-artifact-directory: ${{env.ARTIFACTS_DIR}}
+
+    - name: Build setup (Windows, Signed)
+      if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' }}
+      uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
+      with:
+        path: innosetup/setup.iss
+        options: /DBuildDir=${{env.ARTIFACTS_DIR}}
+        install_latest: true
+
+    - name: Sign with SignPath (Setup)
+      if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' && env.SIGNPATH_API_TOKEN_EXISTS == 'true' }}
+      id: signpath-signing-setup
+      continue-on-error: true
+      shell: pwsh
+      env:
+        SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      run: |
+        Install-Module SignPath -Scope CurrentUser -Force
+
+        $inputFile = "${{ env.ARTIFACTS_DIR }}/Install PlayStation VR2 Toolkit.exe"
+        $outputFile = "${{ env.ARTIFACTS_DIR }}/Install PlayStation VR2 Toolkit.exe"
+
+        Submit-SigningRequest `
+          -InputArtifactPath $inputFile `
+          -OrganizationId "e5b00777-6877-43dd-8f53-89ac106cb9be" `
+          -ApiToken $env:SIGNPATH_API_TOKEN `
+          -ProjectSlug "PSVR2Toolkit" `
+          -SigningPolicySlug "release-signing" `
+          -ArtifactConfigurationSlug "setup" `
+          -WaitForCompletion `
+          -OutputArtifactPath $outputFile `
+          -Force
