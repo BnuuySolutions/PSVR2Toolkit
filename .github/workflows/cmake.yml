@@ -82,7 +82,7 @@ jobs:
         name: ${{ matrix.artifact-name }}
         path: ${{env.ARTIFACTS_DIR}}
 
-    - name: Sign with SignPath
+    - name: Sign with SignPath (Windows)
       if: ${{ runner.os == 'Windows' && env.SIGNPATH_API_TOKEN_EXISTS == 'true' }}
       id: signpath-signing
       continue-on-error: true
@@ -104,26 +104,34 @@ jobs:
         options: /DBuildDir=${{env.ARTIFACTS_DIR}}
         install_latest: true
 
-    - name: Sign with SignPath (Setup)
+    - name: Upload artifacts (Windows, Signed)
+      if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' }}
+      id: upload-artifacts-signed
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ matrix.artifact-name }}-signed
+        path: ${{env.ARTIFACTS_DIR}}
+
+    - name: Sign with SignPath (Windows, Setup)
       if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' && env.SIGNPATH_API_TOKEN_EXISTS == 'true' }}
       id: signpath-signing-setup
       continue-on-error: true
-      shell: pwsh
-      env:
-        SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-      run: |
-        Install-Module SignPath -Scope CurrentUser -Force
+      uses: signpath/github-action-submit-signing-request@v2
+      with:
+        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+        organization-id: e5b00777-6877-43dd-8f53-89ac106cb9be
+        project-slug: PSVR2Toolkit
+        signing-policy-slug: release-signing
+        artifact-configuration-slug: setup
+        github-artifact-id: ${{ steps.upload-artifacts-signed.outputs.artifact-id }}
+        wait-for-completion: true
+        output-artifact-directory: ${{env.ARTIFACTS_DIR}}
 
-        $inputFile = "${{ env.ARTIFACTS_DIR }}/Install PlayStation VR2 Toolkit.exe"
-        $outputFile = "${{ env.ARTIFACTS_DIR }}/Install PlayStation VR2 Toolkit.exe"
-
-        Submit-SigningRequest `
-          -InputArtifactPath $inputFile `
-          -OrganizationId "e5b00777-6877-43dd-8f53-89ac106cb9be" `
-          -ApiToken $env:SIGNPATH_API_TOKEN `
-          -ProjectSlug "PSVR2Toolkit" `
-          -SigningPolicySlug "release-signing" `
-          -ArtifactConfigurationSlug "setup" `
-          -WaitForCompletion `
-          -OutputArtifactPath $outputFile `
-          -Force
+    - name: Update artifacts (Windows, Signed)
+      if: ${{ runner.os == 'Windows' && steps.signpath-signing-setup.outcome == 'success' }}
+      id: update-artifacts-signed
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ matrix.artifact-name }}-signed
+        path: ${{env.ARTIFACTS_DIR}}
+        overwrite: true
