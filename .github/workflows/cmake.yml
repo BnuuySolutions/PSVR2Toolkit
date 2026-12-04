@@ -11,6 +11,12 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
+    inputs:
+      build_setup:
+        description: 'Build setup'
+        required: true
+        type: boolean
+        default: false
 
 env:
   ARTIFACTS_DIR: ${{github.workspace}}/artifacts
@@ -59,7 +65,7 @@ jobs:
       run: mkdir -p ${{env.ARTIFACTS_DIR}} && cp -r ${{github.workspace}}/build/bin/${{env.BUILD_TYPE}}/* ${{env.ARTIFACTS_DIR}}
 
     - name: Build setup (Windows, Unsigned)
-      if: runner.os == 'Windows'
+      if: ${{ runner.os == 'Windows' && (github.event_name != 'workflow_dispatch' || inputs.build_setup) }}
       uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
       with:
         path: innosetup/setup.iss
@@ -97,7 +103,7 @@ jobs:
         output-artifact-directory: ${{env.ARTIFACTS_DIR}}
 
     - name: Build setup (Windows, Signed)
-      if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' }}
+      if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.build_setup) }}
       uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
       with:
         path: innosetup/setup.iss
@@ -113,7 +119,7 @@ jobs:
         path: ${{env.ARTIFACTS_DIR}}
 
     - name: Sign with SignPath (Windows, Setup)
-      if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' && env.SIGNPATH_API_TOKEN_EXISTS == 'true' }}
+      if: ${{ runner.os == 'Windows' && steps.signpath-signing.outcome == 'success' && env.SIGNPATH_API_TOKEN_EXISTS == 'true' && (github.event_name != 'workflow_dispatch' || inputs.build_setup) }}
       id: signpath-signing-setup
       continue-on-error: true
       uses: signpath/github-action-submit-signing-request@v2
@@ -128,7 +134,7 @@ jobs:
         output-artifact-directory: ${{env.ARTIFACTS_DIR}}
 
     - name: Update artifacts (Windows, Signed)
-      if: ${{ runner.os == 'Windows' && steps.signpath-signing-setup.outcome == 'success' }}
+      if: ${{ runner.os == 'Windows' && steps.signpath-signing-setup.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.build_setup) }}
       id: update-artifacts-signed
       uses: actions/upload-artifact@v7
       with:
