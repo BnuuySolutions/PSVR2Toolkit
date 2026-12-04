@@ -60,6 +60,7 @@ jobs:
       with:
         path: innosetup/setup.iss
         options: /O+ /DOutputPath="${{env.ARTIFACTS_DIR}}"
+        install_latest: true
 
     - name: Copy artifacts from bin (Windows)
       if: runner.os == 'Windows'
