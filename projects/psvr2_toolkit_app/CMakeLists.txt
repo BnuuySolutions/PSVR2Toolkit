@@ -6,6 +6,8 @@ endif()
 
 add_executable(psvr2_toolkit_app ${EXECUTABLE_OPTIONS}
   main.cpp
+  ui_app.h
+  ui_app.cpp
 )
 target_include_directories(psvr2_toolkit_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
