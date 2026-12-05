@@ -120,6 +120,7 @@ int main(int argc, char *argv[]) {
   ImGuiIO &io = ImGui::GetIO();
   (void)io;
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  io.IniFilename = nullptr;
   ImGui::StyleColorsDark();
 
   // Setup Platform/Renderer backends

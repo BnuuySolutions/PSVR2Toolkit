@@ -10,6 +10,7 @@ add_executable(psvr2_toolkit_app ${EXECUTABLE_OPTIONS}
 target_include_directories(psvr2_toolkit_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(psvr2_toolkit_app PRIVATE SDL3::SDL3 imgui)
+target_link_libraries(psvr2_toolkit_app PRIVATE common libcustomshare libsharemanager)
 
 # Make sure we copy the SDL3 shared library to the output directory.
 add_custom_command(TARGET psvr2_toolkit_app POST_BUILD
