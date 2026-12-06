@@ -9,6 +9,7 @@
 #include "utils/driver_settings.h"
 #include "utils/hook_lib.h"
 
+#include <cmath>
 #include <cstdint>
 #include <hidsdi.h>
 #include <hidpi.h>
@@ -126,10 +127,90 @@ const int32_t k_driverDeviceTypeHmd = 0;
 const int32_t k_driverDeviceTypeSenseLeft = 2;
 const int32_t k_driverDeviceTypeSenseRight = 1;
 
-const int32_t k_prescanPhasePeriod = 32;
-const int32_t k_broadPhasePeriod = 32;
+const int32_t k_defaultInitialPhasePeriod = 32;
+const int32_t k_longerInitialPhasePeriod = 42;
 const int32_t k_bgPhasePeriod = 20;
 const int32_t k_stablePhasePeriod = 9;
+
+static int32_t g_prescanPhasePeriod = k_defaultInitialPhasePeriod;
+static int32_t g_broadPhasePeriod = k_defaultInitialPhasePeriod;
+static int32_t g_bgPhasePeriod = k_bgPhasePeriod;
+static int32_t g_stablePhasePeriod = k_stablePhasePeriod;
+
+static uint8_t *g_p_activeParamCtrlIdx = nullptr;
+static float *g_p_oneSubGridTimeUs = nullptr;
+static int32_t *g_p_prescanTimeUs = nullptr;
+static int32_t *g_p_broadTimeUs = nullptr;
+static int32_t *g_p_bgTimeUs = nullptr;
+static int32_t *g_p_stableTimeUs = nullptr;
+
+static uint8_t *g_p_stablePeriod = nullptr;
+static uint8_t *g_p_bgPeriod = nullptr;
+static uint8_t *g_p_broadPeriod = nullptr;
+static uint8_t *g_p_prescanPeriod = nullptr;
+
+static int32_t *g_p_broadToBgOffsetUs = nullptr;
+static int32_t *g_p_stableToBgOffsetUs = nullptr;
+static int32_t *g_p_bgToStableOffsetUs = nullptr;
+static int32_t g_prescanToBroadOffsetUs = 0;
+
+static void (*g_fn_ctrlTypeParamsLoad)(void *trackerCtx, uint8_t ctrlType) = nullptr;
+static void ctrlTypeParamsLoadHook(void *trackerCtx, uint8_t ctrlType) {
+  uint8_t prevActiveCtrl = *g_p_activeParamCtrlIdx;
+  g_fn_ctrlTypeParamsLoad(trackerCtx, ctrlType);
+
+  // CtrlTypeParamsLoad only writes when transitioning from 2 (unloaded) to a controller index.
+  if (prevActiveCtrl != 2 || *g_p_activeParamCtrlIdx == 2) {
+    return;
+  }
+
+  if (DriverSettings::GetBool(STEAMVR_SETTINGS_USE_LONGER_INITIAL_LED_PERIODS, SETTING_USE_LONGER_INITIAL_LED_PERIODS_DEFAULT_VALUE)) {
+    g_prescanPhasePeriod = k_longerInitialPhasePeriod;
+    g_broadPhasePeriod = k_longerInitialPhasePeriod;
+  } else {
+    g_prescanPhasePeriod = k_defaultInitialPhasePeriod;
+    g_broadPhasePeriod = k_defaultInitialPhasePeriod;
+  }
+  g_bgPhasePeriod = k_bgPhasePeriod;
+  g_stablePhasePeriod = k_stablePhasePeriod;
+
+  float subGridUs = *g_p_oneSubGridTimeUs;
+
+  int32_t prescanTimeUs = static_cast<int32_t>(std::lround(static_cast<float>(g_prescanPhasePeriod) * subGridUs));
+  int32_t broadTimeUs = static_cast<int32_t>(std::lround(static_cast<float>(g_broadPhasePeriod) * subGridUs));
+  int32_t bgTimeUs = static_cast<int32_t>(std::lround(static_cast<float>(g_bgPhasePeriod) * subGridUs));
+  int32_t stableTimeUs = static_cast<int32_t>(std::lround(static_cast<float>(g_stablePhasePeriod) * subGridUs));
+
+  *g_p_prescanTimeUs = prescanTimeUs;
+  *g_p_broadTimeUs = broadTimeUs;
+  *g_p_bgTimeUs = bgTimeUs;
+  *g_p_stableTimeUs = stableTimeUs;
+
+  *g_p_prescanPeriod = static_cast<uint8_t>(g_prescanPhasePeriod);
+  *g_p_broadPeriod = static_cast<uint8_t>(g_broadPhasePeriod);
+  *g_p_bgPeriod = static_cast<uint8_t>(g_bgPhasePeriod);
+  *g_p_stablePeriod = static_cast<uint8_t>(g_stablePhasePeriod);
+
+  // PRESCAN centers itself at prescanPeriod/2. For PRESCAN to BROAD, we want to be at the center of the
+  // usable BROAD sub-grid slots (t=11 to broadPeriod-1) for the best chances for correction in both directions.
+  // BROAD will then get to to its target sub-grid slot t=21 before going to BG.
+  float broadCenterSubGrids = (11.0f + static_cast<float>(g_broadPhasePeriod - 1)) * 0.5f;
+  int32_t broadCenterUs = static_cast<int32_t>(std::lround(broadCenterSubGrids * subGridUs));
+  
+  // The "center" of BG is always at sub-grid slot t=15, regardless of the BG period we send.
+  int32_t stockBgHalfUs = static_cast<int32_t>(std::lround(15.0f * subGridUs));
+  int32_t stableHalfUs = stableTimeUs / 2;
+
+  g_prescanToBroadOffsetUs = (prescanTimeUs / 2) - broadCenterUs;
+  *g_p_broadToBgOffsetUs = static_cast<int32_t>(subGridUs * 4.0f * 5.0f + subGridUs) - stockBgHalfUs;
+  *g_p_bgToStableOffsetUs = stockBgHalfUs - stableHalfUs;
+  *g_p_stableToBgOffsetUs = stableHalfUs - stockBgHalfUs;
+  
+  Util::DriverLog("Applied LED phase periods (subGrid={}us): PRESCAN={} ({}us), BROAD={} ({}us), BG={} ({}us), STABLE={} ({}us) | offsets: "
+                  "PRESCAN->BROAD={}us, BROAD->BG={}us, BG->STABLE={}us, STABLE->BG={}us",
+                  subGridUs, g_prescanPhasePeriod, prescanTimeUs, g_broadPhasePeriod, broadTimeUs, g_bgPhasePeriod, bgTimeUs, g_stablePhasePeriod,
+                  stableTimeUs, g_prescanToBroadOffsetUs, *g_p_broadToBgOffsetUs, *g_p_bgToStableOffsetUs, *g_p_stableToBgOffsetUs);
+}
 
 enum class CalibrationState {
   Idle = -1,
@@ -200,33 +281,12 @@ void libpad_SetSyncLedCommandHook(LibpadTimeSync *timeSync, LibpadLedSync *ledSy
 
   switch (ledCommand->type) {
   case CommandType::SET_SYNC_PHASE:
-    // Use lower LED period time for better battery life.
-    switch (ledCommand->payload.syncPhase.phase) {
-    case LedPhase::PRESCAN:
-      ledCommand->payload.syncPhase.period = k_prescanPhasePeriod;
-      break;
-    case LedPhase::BROAD:
-      ledCommand->payload.syncPhase.period = k_broadPhasePeriod;
-      break;
-    case LedPhase::BG:
-      ledCommand->payload.syncPhase.period = k_bgPhasePeriod;
-
-      if (ledSync->phase == LedPhase::STABLE) {
-        // If we're going from STABLE to BG, do the reverse of what we did going from BG to STABLE
-        ledCommand->payload.syncPhase.offset = (ledSync->oneSubGridTime * (k_stablePhasePeriod - k_bgPhasePeriod));
-      }
-
-      break;
-    case LedPhase::STABLE:
-      ledCommand->payload.syncPhase.period = k_stablePhasePeriod;
-
-      // Ensure we correctly line up with the center due to the difference in period
-      ledCommand->payload.syncPhase.offset = (ledSync->oneSubGridTime * (k_bgPhasePeriod - k_stablePhasePeriod));
-
+    if (ledCommand->payload.syncPhase.phase == LedPhase::BROAD && ledSync->phase == LedPhase::PRESCAN) {
+      // CtrlTrackingSetState hardcodes offset=0 for PRESCAN to BROAD
+      ledCommand->payload.syncPhase.offset += g_prescanToBroadOffsetUs;
+    } else if (ledCommand->payload.syncPhase.phase == LedPhase::STABLE) {
       // Store the new tuned frequency to make it so we work less on future led syncs.
       controllerCtx[controller].tunedCycle = ledSync->frameCycle;
-
-      break;
     }
 
     if (ledCommand->payload.syncPhase.phase == LedPhase::PRESCAN) {
@@ -329,7 +389,7 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
   if (ctx.state != CalibrationState::Idle && GetMicroseconds() - ctx.syncStartTime > 300000) {
     // Force to PRESCAN phase while calibrating.
     ledSync->phase = PRESCAN;
-    ledSync->period = k_prescanPhasePeriod;
+    ledSync->period = static_cast<uint8_t>(k_defaultInitialPhasePeriod);
 
     int32_t fullWindow = (ledSync->oneSubGridTime * static_cast<int32_t>(ledSync->period)) + ledSync->camExposure;
 
@@ -351,7 +411,7 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
         if (currentLedCount > ctx.thresholdLedCount) { // LEDs are on, we found a point
           ctx.searchUpperBound = latencyOffset;
           ctx.searchLowerBound = latencyOffset - fullWindow;
-          Util::DriverLog("[{}] Found initial on point32_t at {}. Searching for left edge.", controllerChar, latencyOffset);
+          Util::DriverLog("[{}] Found initial on point at {}. Searching for left edge.", controllerChar, latencyOffset);
           ctx.state = CalibrationState::BinarySearchLeftEdge;
 
         } else { // LEDs are off
@@ -474,7 +534,7 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
             LedCommand command = {};
             command.type = CommandType::SET_SYNC_PHASE;
             command.payload.syncPhase.phase = PRESCAN;
-            command.payload.syncPhase.period = k_prescanPhasePeriod;
+            command.payload.syncPhase.period = static_cast<uint8_t>(k_defaultInitialPhasePeriod);
             memset(command.payload.syncPhase.leds, 0xFF, sizeof(command.payload.syncPhase.leds));
 
             libpad_SetSyncLedCommand(controllerTimeSync, controllerLedSync, &command,
@@ -491,7 +551,7 @@ void libpad_SetSyncLedBaseTimeHook(LibpadTimeSync *timeSync, LibpadLedSync *ledS
         LedCommand command = {};
         command.type = CommandType::SET_SYNC_PHASE;
         command.payload.syncPhase.phase = PRESCAN;
-        command.payload.syncPhase.period = k_prescanPhasePeriod;
+        command.payload.syncPhase.period = static_cast<uint8_t>(k_defaultInitialPhasePeriod);
         memset(command.payload.syncPhase.leds, 0xFF, sizeof(command.payload.syncPhase.leds));
 
         libpad_SetSyncLedCommand(timeSync, ledSync, &command,
@@ -618,6 +678,22 @@ static void ResolveLibpadSymbols(uintptr_t baseAddress) {
   g_p_InputDeviceReportThreadLoop = decltype(g_p_InputDeviceReportThreadLoop)(baseAddress + 0x5B1577);
   g_p_StopThread = decltype(g_p_StopThread)(baseAddress + 0x5B157A);
   g_p_deviceThreads = decltype(g_p_deviceThreads)(baseAddress + 0x5CAD80);
+
+  g_p_activeParamCtrlIdx = reinterpret_cast<uint8_t *>(baseAddress + 0x350D99);
+  g_p_oneSubGridTimeUs = reinterpret_cast<float *>(baseAddress + 0x350CE4);
+  g_p_prescanTimeUs = reinterpret_cast<int32_t *>(baseAddress + 0x350CE8);
+  g_p_broadTimeUs = reinterpret_cast<int32_t *>(baseAddress + 0x350CEC);
+  g_p_bgTimeUs = reinterpret_cast<int32_t *>(baseAddress + 0x350CF0);
+  g_p_stableTimeUs = reinterpret_cast<int32_t *>(baseAddress + 0x350CF4);
+
+  g_p_stablePeriod = reinterpret_cast<uint8_t *>(baseAddress + 0x363040);
+  g_p_bgPeriod = reinterpret_cast<uint8_t *>(baseAddress + 0x363041);
+  g_p_broadPeriod = reinterpret_cast<uint8_t *>(baseAddress + 0x363042);
+  g_p_prescanPeriod = reinterpret_cast<uint8_t *>(baseAddress + 0x363043);
+
+  g_p_broadToBgOffsetUs = reinterpret_cast<int32_t *>(baseAddress + 0x363044);
+  g_p_stableToBgOffsetUs = reinterpret_cast<int32_t *>(baseAddress + 0x363048);
+  g_p_bgToStableOffsetUs = reinterpret_cast<int32_t *>(baseAddress + 0x363090);
 }
 
 struct PadContext {
@@ -861,6 +937,10 @@ void LibpadHooks::InstallHooks() {
     Util::DriverLog("Using custom controller/LED sync...");
 
     ResolveLibpadSymbols(baseAddress);
+
+    // driver function for void CtrlTypeParamsLoad(void* trackerCtx, uint8_t ctrlType) @ 0x19B9E0
+    HookLib::InstallHook(reinterpret_cast<void *>(baseAddress + 0x19B9E0), reinterpret_cast<void *>(ctrlTypeParamsLoadHook),
+                         reinterpret_cast<void **>(&g_fn_ctrlTypeParamsLoad));
 
     // libpad function for void libpad_deviceMain(void* padContext) @ 0x1CE8E0
     HookLib::InstallHook(reinterpret_cast<void *>(baseAddress + 0x1CE8E0), reinterpret_cast<void *>(libpad_deviceThreadHook));
