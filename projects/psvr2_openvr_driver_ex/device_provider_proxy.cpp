@@ -69,6 +69,22 @@ vr::EVRInitError DeviceProviderProxy::Init(vr::IVRDriverContext *pDriverContext)
     CaesarUsbThread::Stop();
   }
 
+  static bool isRunningOnWine = Util::IsRunningOnWine();
+
+  // Only initialize compositor plugin if there was no errors initializing the original device provider.
+  if (error == vr::EVRInitError::VRInitError_None) {
+    if (DriverSettings::GetBool(STEAMVR_SETTINGS_ENABLE_HDR, SETTING_ENABLE_HDR_DEFAULT_VALUE)) {
+      if (!isRunningOnWine) {
+        m_pDisplayRedirectDevice = new DummyDisplayRedirectDevice;
+        if (!vr::VRServerDriverHost()->TrackedDeviceAdded("psvr2_toolkit_compositor_plugin", vr::TrackedDeviceClass_DisplayRedirect, m_pDisplayRedirectDevice)) {
+          Util::DriverLog("Display redirect device required for compositor plugin could not be added, HDR will not be enabled.");
+        }
+      } else {
+        Util::DriverLog("Enabling HDR while running on Wine is not supported, HDR will not be enabled.");
+      }
+    }
+  }
+
   return error;
 }
 
