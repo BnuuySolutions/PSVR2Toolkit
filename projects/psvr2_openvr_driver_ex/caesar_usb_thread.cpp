@@ -149,10 +149,10 @@ int CaesarUsbThread::TransferPipe(uint8_t pipeId, char *buffer, size_t length, u
   AsyncTransferState state;
 
   if (isBulk) {
-    libusb_fill_bulk_transfer(transfer, this->m_devHandle, pipeId, (unsigned char *)buffer, static_cast<int>(length), AsyncTransferCallback, &state, timeoutMs);
+    libusb_fill_bulk_transfer(transfer, this->m_devHandle, pipeId, (unsigned char *)buffer, static_cast<int>(length), AsyncTransferCallback, &state, (unsigned int)timeoutMs);
   } else {
     libusb_fill_interrupt_transfer(transfer, this->m_devHandle, pipeId, (unsigned char *)buffer, static_cast<int>(length), AsyncTransferCallback, &state,
-                                   timeoutMs);
+                                   (unsigned int)timeoutMs);
   }
 
   int submit_result = libusb_submit_transfer(transfer);
@@ -246,7 +246,7 @@ int CaesarUsbThread::ControlCommand(uint8_t bIsSet, uint16_t reportId, void *buf
   }
 
   AsyncTransferState state;
-  libusb_fill_control_transfer(transfer, this->m_devHandle, control_buf, AsyncTransferCallback, &state, timeoutMs);
+  libusb_fill_control_transfer(transfer, this->m_devHandle, control_buf, AsyncTransferCallback, &state, (unsigned int)timeoutMs);
 
   int submit_result = libusb_submit_transfer(transfer);
   if (submit_result < 0) {
