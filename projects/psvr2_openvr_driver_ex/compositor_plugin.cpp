@@ -2,6 +2,8 @@
 #include "utils/hook_lib.h"
 #include "util.h"
 
+#include "share_manager.h"
+
 namespace psvr2_toolkit {
 
 CompositorPlugin *CompositorPlugin::m_pInstance = nullptr;
@@ -23,6 +25,8 @@ void InstallHooks(HMODULE hModule) {
 vr::EVRInitError CompositorPlugin::Init(vr::IVRDriverContext *pDriverContext) {
   VR_INIT_COMPOSITOR_DRIVER_CONTEXT(pDriverContext);
 
+  ShareManager::InitializeInstance(ShareInstanceType::Other);
+
   Util::DriverLog("Hello world from PlayStation VR2 Toolkit compositor plugin!");
 
   InstallHooks(GetModuleHandleW(0));
@@ -31,7 +35,7 @@ vr::EVRInitError CompositorPlugin::Init(vr::IVRDriverContext *pDriverContext) {
 }
 
 void CompositorPlugin::Cleanup() {
-  // ...
+  ShareManager::ShutdownInstance();
 }
 
 } // namespace psvr2_toolkit
