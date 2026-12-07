@@ -258,7 +258,7 @@ public:
    * @param degrees The angle in degrees.
    * @return The angle in radians.
    */
-  static float toRadians(float degrees) { return degrees * std::numbers::pi / 180.0f; }
+  static float toRadians(float degrees) { return static_cast<float>(degrees * std::numbers::pi / 180.0f); }
 
   /**
    * @brief Creates a perspective projection matrix with an asymmetric frustum for OpenVR.
