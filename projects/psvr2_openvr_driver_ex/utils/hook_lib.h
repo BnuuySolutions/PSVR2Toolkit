@@ -1,5 +1,7 @@
 #pragma once
 
+#include <windows.h>
+
 #include "polyhook2/Detour/NatDetour.hpp"
 
 #define INSTALL_STUB(pTarget) psvr2_toolkit::HookLib::InstallStub(pTarget)
