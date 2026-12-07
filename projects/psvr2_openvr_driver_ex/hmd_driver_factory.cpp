@@ -1,4 +1,5 @@
 #include "device_provider_proxy.h"
+#include "compositor_plugin.h"
 #include "hmd_driver_loader.h"
 
 #include <openvr_driver.h>
@@ -11,6 +12,12 @@ extern "C" __declspec(dllexport) void *HmdDriverFactory(const char *pInterfaceNa
 
   // Check if the HMD driver DLL is actually loaded.
   if (pHmdDriverLoader->GetBaseAddress()) {
+    // This is requested by vrcompositor if we have a display redirect device added.
+    if (strcmp(vr::IVRCompositorPluginProvider_Version, pInterfaceName) == 0) {
+      static CompositorPlugin *pCompositorPlugin = CompositorPlugin::Instance();
+      return pCompositorPlugin;
+    }
+
     void *result = pHmdDriverLoader->pfnHmdDriverFactory(pInterfaceName, pReturnCode);
 
     if (strcmp(vr::IServerTrackedDeviceProvider_Version, pInterfaceName) == 0 &&

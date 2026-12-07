@@ -38,6 +38,9 @@ add_library(psvr2_openvr_driver_ex SHARED
   sense_controller.cpp
   trigger_effect_manager.cpp
   usb_thread_gaze.cpp
+
+  compositor_plugin.h
+  compositor_plugin.cpp
 )
 target_include_directories(psvr2_openvr_driver_ex PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
