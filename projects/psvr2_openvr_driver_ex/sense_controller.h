@@ -5,7 +5,9 @@
 #include "driver_hooks/libpad_hooks.h"
 #include "write_file_async.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <atomic>
 #include <mutex>
 
@@ -184,17 +186,47 @@ public:
     if (!this->hasTimestampOffset || std::abs(this->timeStampOffset - this->averageSample) > 10000.0) {
       this->timeStampOffset = sample;
       this->averageSample = sample;
+      this->driftRate = 0.0;
+      this->startTimestamp = now;
+      this->regWeight = 1.0;
+      this->regMeanT = 0.0;
+      this->regMeanY = sample;
+      this->regVarT = 0.0;
+      this->regCovTY = 0.0;
       this->hasTimestampOffset = true;
 
       Util::DriverLog("[{}] Reset timestamp offset", this->isLeft ? "L" : "R");
     } else {
       double dt = std::min(static_cast<double>(now - this->lastSampleTimestamp) / 1.0E6, 0.1);
 
-      // Counter any potential drift to ensure accuracy.
-      this->timeStampOffset = std::lerp(this->timeStampOffset, this->averageSample, 0.025 * dt);
+      if (dt > 0.0) {
+        double tRel = static_cast<double>(now - this->startTimestamp) / 1.0E6;
+        double decay = std::exp(-dt / 600.0);
+        this->regWeight = this->regWeight * decay + 1.0;
+        double alpha = 1.0 / this->regWeight;
+
+        double dtMean = tRel - this->regMeanT;
+        double dyMean = sample - this->regMeanY;
+        this->regMeanT += alpha * dtMean;
+        this->regMeanY += alpha * dyMean;
+        this->regVarT = this->regVarT * decay + (1.0 - alpha) * dtMean * dtMean;
+        this->regCovTY = this->regCovTY * decay + (1.0 - alpha) * dtMean * dyMean;
+
+        // Wait until we have enough spread before applying slope
+        if (this->regVarT > 100.0) {
+          // From -200ppm to 200ppm. Hopefully there is nothing outside of those bounds...
+          this->driftRate = std::clamp(this->regCovTY / this->regVarT, -200.0, 200.0);
+        }
+
+        // Pull the offset to follow the current drift rate to make sure
+        // it doesn't "float" for some machines with high clock skew (like 40ppm or more)
+        this->timeStampOffset += this->driftRate * dt;
+        double pull = this->calibrating ? 0.15 : 0.003;
+        this->timeStampOffset = std::lerp(this->timeStampOffset, this->averageSample, pull * dt);
+      }
 
       if (this->timeStampOffset < sample) {
-        double a = (this->calibrating || this->offsetLatency == -1) ? 1.0 : 0.05;
+        double a = (this->calibrating || this->offsetLatency == -1) ? 1.0 : 0.01;
         this->timeStampOffset = std::lerp(this->timeStampOffset, sample, a);
       }
     }
@@ -246,8 +278,16 @@ private:
 
   double timeStampOffset = 0.0;
   double averageSample = 0.0;
+  double driftRate = 0.0;
   bool hasTimestampOffset = false;
   uint64_t lastSampleTimestamp = 0;
+  uint64_t startTimestamp = 0;
+
+  double regWeight = 0.0;
+  double regMeanT = 0.0;
+  double regMeanY = 0.0;
+  double regVarT = 0.0;
+  double regCovTY = 0.0;
 
   bool isTracking = false;
   uint64_t lastTrackedTimestamp = 0;
