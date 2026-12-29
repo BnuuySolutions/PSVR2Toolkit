@@ -18,11 +18,7 @@ VrClientLoaderInitializer __initializer;
 VrClientLoader *VrClientLoader::m_pInstance = nullptr;
 
 VrClientLoader::VrClientLoader()
-    : pfnHmdSystemFactory(nullptr)
-    , pfnVRClientCoreFactory(nullptr)
-    , pfnxrNegotiateLoaderRuntimeInterface(nullptr)
-    , m_hModule(nullptr)
-{
+    : pfnHmdSystemFactory(nullptr), pfnVRClientCoreFactory(nullptr), pfnxrNegotiateLoaderRuntimeInterface(nullptr), m_hModule(nullptr) {
   LoadVrClientDll();
 }
 

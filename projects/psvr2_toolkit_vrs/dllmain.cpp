@@ -47,13 +47,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved) {
     wchar_t path[MAX_PATH];
     GetModuleFileNameW(NULL, path, MAX_PATH);
 
-    if (EndsWithIgnoreCase(path, L"steam.exe") ||
-        EndsWithIgnoreCase(path, L"vrstartup.exe") ||
-        EndsWithIgnoreCase(path, L"vrcompositor.exe") ||
-        EndsWithIgnoreCase(path, L"vrdashboard.exe") ||
-        EndsWithIgnoreCase(path, L"vrwebhelper.exe") ||
-        EndsWithIgnoreCase(path, L"steamwebhelper.exe"))
-    {
+    if (EndsWithIgnoreCase(path, L"steam.exe") || EndsWithIgnoreCase(path, L"vrstartup.exe") || EndsWithIgnoreCase(path, L"vrcompositor.exe") ||
+        EndsWithIgnoreCase(path, L"vrdashboard.exe") || EndsWithIgnoreCase(path, L"vrwebhelper.exe") || EndsWithIgnoreCase(path, L"steamwebhelper.exe")) {
       // blacklist
       return TRUE;
     }
@@ -66,10 +61,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved) {
     }
 
     wchar_t message[MAX_PATH + 100];
-    swprintf(message,
-             sizeof(message) / sizeof(message[0]),
-             L"Hello world from psvr2_toolkit_vrs, I'm running inside %ls!",
-             name);
+    swprintf(message, sizeof(message) / sizeof(message[0]), L"Hello world from psvr2_toolkit_vrs, I'm running inside %ls!", name);
 
     MessageBoxW(NULL, message, L"[TEMP] PlayStation VR2 Toolkit", MB_OK);
   }
