@@ -733,7 +733,6 @@ void libpad_deviceThreadHook(PadContext *padContext) {
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
@@ -745,21 +744,19 @@ void libpad_deviceThreadHook(PadContext *padContext) {
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
-  USHORT numValueCaps = caps.NumberInputValueCaps;
+  USHORT numValueCaps = caps.NumberFeatureValueCaps;
   std::vector<HIDP_VALUE_CAPS> valueCaps(numValueCaps);
 
-  if (HidP_GetValueCaps(HidP_Input, valueCaps.data(), &numValueCaps, preparsedData) != HIDP_STATUS_SUCCESS) {
+  if (HidP_GetValueCaps(HidP_Feature, valueCaps.data(), &numValueCaps, preparsedData) != HIDP_STATUS_SUCCESS) {
     Util::DriverLog("[Device Thread] HidP_GetValueCaps failed!");
     HidD_FreePreparsedData(preparsedData);
 
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
@@ -774,7 +771,6 @@ void libpad_deviceThreadHook(PadContext *padContext) {
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
@@ -911,8 +907,6 @@ void libpad_deviceThreadHook(PadContext *padContext) {
   g_fn_libpadFreeDevice(padHandle);
   g_fn_libpadFreeHidDevice(padContext);
   g_fn_freeThreadHandle(threadId);
-
-  _endthread();
 }
 
 static void (*g_fn_libpadProcessImu)(uintptr_t padDevice, uintptr_t dstState, uintptr_t srcRaw) = nullptr;
