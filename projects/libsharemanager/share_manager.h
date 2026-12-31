@@ -465,7 +465,7 @@ enum ShareConfigIndex {
   SC_LimitDisplay = 3,
   SC_MemorySize = 4,
   SC_Done = 5,
-  SC_State = 6,
+  SC_Type = 6,
   SC_CrashCount = 7,
   SC_OutputLog = 8,
   SC_BluetoothNotification = 9,
