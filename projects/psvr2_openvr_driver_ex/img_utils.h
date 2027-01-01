@@ -27,6 +27,7 @@ public:
 
 private:
   static inline void writeBlock(uint64_t idx, const uint8_t pal[8], uint8_t *dst, uint32_t stride) {
+    // clang-format off
     uint32_t r0 = uint32_t(pal[idx & 7]) | (uint32_t(pal[(idx >> 3) & 7]) << 8) |
                   (uint32_t(pal[(idx >> 6) & 7]) << 16) | (uint32_t(pal[(idx >> 9) & 7]) << 24);
     uint32_t r1 = uint32_t(pal[(idx >> 12) & 7]) | (uint32_t(pal[(idx >> 15) & 7]) << 8) |
@@ -35,6 +36,7 @@ private:
                   (uint32_t(pal[(idx >> 30) & 7]) << 16) | (uint32_t(pal[(idx >> 33) & 7]) << 24);
     uint32_t r3 = uint32_t(pal[(idx >> 36) & 7]) | (uint32_t(pal[(idx >> 39) & 7]) << 8) |
                   (uint32_t(pal[(idx >> 42) & 7]) << 16) | (uint32_t(pal[(idx >> 45) & 7]) << 24);
+    // clang-format on
 
     std::memcpy(dst, &r0, 4);
     std::memcpy(dst + stride, &r1, 4);
