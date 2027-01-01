@@ -22,6 +22,29 @@ namespace psvr2_toolkit {
 
 vr::VRInputComponentHandle_t eyeTrackingComponent = vr::k_ulInvalidInputComponentHandle;
 int64_t currentBrightness;
+float currentPreferredRefreshRate = 0.0f;
+
+static void UpdateDisplayTimingProperties(vr::PropertyContainerHandle_t ulPropertyContainer) {
+  vr::ETrackedPropertyError err = vr::TrackedProp_Success;
+  float displayFreq = vr::VRProperties()->GetFloatProperty(ulPropertyContainer, vr::Prop_DisplayFrequency_Float, &err);
+  if (err != vr::TrackedProp_Success || displayFreq <= 0.0f) {
+    return;
+  }
+
+  // Original values: 90Hz (0.00136 / 0.01030) and 120Hz (0.00102 / 0.00773)
+  //   VsyncToPhotons  = 0.1224 / fps
+  //   PhotonsToVblank = (2040 / 2200) / fps (panel vActive / vTotal)
+  constexpr float kVsyncToPhotonsRatio = 0.1224f;
+  constexpr float kPhotonsToVblankRatio = 2040.0f / 2200.0f;
+
+  float vsyncToPhotons = kVsyncToPhotonsRatio / displayFreq;
+  float photonsToVblank = kPhotonsToVblankRatio / displayFreq;
+
+  vr::VRProperties()->SetFloatProperty(ulPropertyContainer, vr::Prop_SecondsFromVsyncToPhotons_Float, vsyncToPhotons);
+  vr::VRProperties()->SetFloatProperty(ulPropertyContainer, vr::Prop_SecondsFromPhotonsToVblank_Float, photonsToVblank);
+
+  Util::DriverLog("Updated display timing for {:.2f}Hz: VsyncToPhotons={:.6f}, PhotonsToVblank={:.6f}", displayFreq, vsyncToPhotons, photonsToVblank);
+}
 
 vr::EVRInitError (*sie__psvr2__HmdDevice__Activate)(void *, uint32_t) = nullptr;
 vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unObjectId) {
@@ -93,6 +116,8 @@ vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unO
   // SteamVR does not allow this feature on AMD GPUs, so this is NVIDIA-only currently.
   vr::VRProperties()->SetBoolProperty(ulPropertyContainer, vr::Prop_DisplaySupportsRuntimeFramerateChange_Bool, true);
 
+  UpdateDisplayTimingProperties(ulPropertyContainer);
+
   // Tell SteamVR to allow night mode setting.
   vr::VRProperties()->SetBoolProperty(ulPropertyContainer, vr::Prop_DisplayAllowNightMode_Bool, true);
 
@@ -105,8 +130,9 @@ vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unO
   // Also, "analogGain" is stored as a gamma corrected value.
   ShareManager::GetInstance()->GetIntConfig(SC_ScreenBrightness, &currentBrightness);
   vr::VRSettings()->SetFloat(vr::k_pch_SteamVR_Section, "analogGain", powf(static_cast<float>(currentBrightness) / 31.0f, 2.2f));
+  currentPreferredRefreshRate = vr::VRSettings()->GetFloat(vr::k_pch_SteamVR_Section, vr::k_pch_SteamVR_PreferredRefreshRate);
 
-  // Set event handler for when brightness ("analogGain") changes.
+  // Set event handler for when brightness ("analogGain") or display frequency changes.
   DriverHostProxy::Instance()->AddEventHandler([](vr::VREvent_t *event) {
     if (event->eventType == vr::EVREventType::VREvent_SteamVRSectionSettingChanged) {
       float currentFloatBrightness = powf(vr::VRSettings()->GetFloat(vr::k_pch_SteamVR_Section, "analogGain"), 1 / 2.2f);
@@ -114,6 +140,21 @@ vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unO
         currentBrightness = static_cast<int64_t>(ceilf(currentFloatBrightness * 31.0f));
         ShareManager::GetInstance()->SetIntConfig(SC_ScreenBrightness, &currentBrightness);
       }
+
+      // Mute display on refresh rate settings change. VREvent_PropertyChanged fires after the change, so we can't put this there.
+      float preferredRefreshRate = vr::VRSettings()->GetFloat(vr::k_pch_SteamVR_Section, vr::k_pch_SteamVR_PreferredRefreshRate);
+      if (preferredRefreshRate > 0.0f && fabsf(preferredRefreshRate - currentPreferredRefreshRate) > 0.01f) {
+        currentPreferredRefreshRate = preferredRefreshRate;
+        CaesarManager *caesarManager = CaesarManager::getSingleton();
+        if (caesarManager && caesarManager->imuStatusThread) {
+          uint16_t muteMs = 250;
+          caesarManager->imuStatusThread->ControlCommand(true, 0x27, &muteMs, sizeof(muteMs), 0, 0, 1, 100);
+        }
+      }
+    } else if (event->eventType == vr::EVREventType::VREvent_PropertyChanged &&
+               event->data.property.prop == vr::Prop_DisplayFrequency_Float &&
+               DriverHostProxy::Instance()->GetDeviceType(event->data.property.container) == DeviceType::HMD) {
+      UpdateDisplayTimingProperties(event->data.property.container);
     }
   });
 
@@ -230,6 +271,28 @@ vr::EVRInitError sie__psvr2__HmdDevice__ActivateHook(void *thisptr, uint32_t unO
 void (*sie__psvr2__HmdDevice__Deactivate)(void *) = nullptr;
 void sie__psvr2__HmdDevice__DeactivateHook(void *thisptr) { sie__psvr2__HmdDevice__Deactivate(thisptr); }
 
+static void sie__psvr2__ServerDriver__CheckRefreshRateHook(void *thisptr, const char *caller, bool *outEdidChanged) {
+  float freq = vr::VRSettings()->GetFloat(vr::k_pch_SteamVR_Section, vr::k_pch_SteamVR_PreferredRefreshRate);
+  *reinterpret_cast<float *>(reinterpret_cast<uint8_t *>(thisptr) + 0x88) = (freq > 0.0f) ? freq : 90.0f;
+
+  bool edidChanged = false;
+  CaesarManager *caesarManager = CaesarManager::getSingleton();
+  if (caesarManager) {
+    CaesarManager::EdidType edidType = CaesarManager::EDID_TYPE_90HZ_120HZ;
+    caesarManager->getEdidType(&edidType);
+    if (edidType == CaesarManager::EDID_TYPE_90HZ_ONLY) {
+      int ret = caesarManager->setEdidType(CaesarManager::EDID_TYPE_90HZ_120HZ);
+      Util::DriverLog("Switching headset from EDID_TYPE_90HZ_ONLY to EDID_TYPE_90HZ_120HZ (ret: {})", ret);
+      Sleep(1000);
+      edidChanged = true;
+    }
+  }
+
+  if (outEdidChanged) {
+    *outEdidChanged = edidChanged;
+  }
+}
+
 void *(*sie__psvr2__HmdDevice__GetComponent)(void *, char *) = nullptr;
 void *sie__psvr2__HmdDevice__GetComponentHook(void *thisptr, char *pchComponentNameAndVersion) {
   bool enableCamera = vr::VRSettings()->GetBool(vr::k_pch_Camera_Section, vr::k_pch_Camera_EnableCamera_Bool);
@@ -310,6 +373,10 @@ void HmdDeviceHooks::InstallHooks() {
   // sie::psvr2::HmdDevice::GetComponent
   HookLib::InstallHook(reinterpret_cast<void *>(pHmdDriverLoader->GetBaseAddress() + 0x19EC60),
                        reinterpret_cast<void *>(sie__psvr2__HmdDevice__GetComponentHook), reinterpret_cast<void **>(&sie__psvr2__HmdDevice__GetComponent));
+
+  // sie::psvr2::ServerDriver::CheckRefreshRate
+  HookLib::InstallHook(reinterpret_cast<void *>(pHmdDriverLoader->GetBaseAddress() + 0x1A4390),
+                       reinterpret_cast<void *>(sie__psvr2__ServerDriver__CheckRefreshRateHook));
 
 #ifdef USE_CUSTOM_DISTORTION_HOOKS
   // sie::psvr2::HmdDevice::GetProjectionRaw
