@@ -216,14 +216,8 @@ void HmdDeviceCamera::UploadBC4(uint64_t tickTime, uint8_t *data) {
       WritePathProperty(pVRPaths, handle, "/elapsed_time", 1.0 / 59.94);
 
       // Convert and Release
-      if (!Util::IsRunningOnWine()) {
-        static BC4_to_NV12_Converter conv(TEXTURE_WIDTH, IMAGE_WIDTH, IMAGE_HEIGHT);
-        conv.convert(data, data + BC4_DATA_SIZE, reinterpret_cast<uint8_t *>(blockImageBuffer));
-      } else {
-        // GPU-based decoding isn't supported under Wine/Proton.
-        static BC4_to_NV12_Converter_CPU conv(TEXTURE_WIDTH, IMAGE_WIDTH, IMAGE_HEIGHT);
-        conv.convert(data, data + BC4_DATA_SIZE, reinterpret_cast<uint8_t *>(blockImageBuffer));
-      }
+      static PSVR2BC4ToNV12 conv(TEXTURE_WIDTH, IMAGE_WIDTH, IMAGE_HEIGHT);
+      conv.convert(data, data + BC4_DATA_SIZE, reinterpret_cast<uint8_t *>(blockImageBuffer));
 
       pVRBlockQueue->ReleaseWriteOnlyBlock(blockQueueHandle, handle);
     }

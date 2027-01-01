@@ -49,10 +49,6 @@ target_link_libraries(psvr2_openvr_driver_ex PRIVATE PolyHook_2)
 target_link_libraries(psvr2_openvr_driver_ex PRIVATE openvr-headers)
 target_link_libraries(psvr2_openvr_driver_ex PRIVATE libusb)
 
-# DirectX 11 for GPU compute based BC4 to NV12 conversion
-target_link_libraries(psvr2_openvr_driver_ex PRIVATE d3d11)
-target_link_libraries(psvr2_openvr_driver_ex PRIVATE d3dcompiler)
-
 set_target_properties(psvr2_openvr_driver_ex PROPERTIES
   OUTPUT_NAME driver_playstation_vr2
 )
