@@ -6,8 +6,11 @@
 #include "share_manager.h"
 #include "utils/hook_lib.h"
 
-#include <process.h>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <string>
+#include <thread>
 
 namespace psvr2_toolkit {
 
@@ -51,10 +54,14 @@ static void WriteConfigString_Hook(ShareManager &self, int configId, const void 
   self.WriteConfigString(configId, str);
 }
 
-static unsigned __stdcall CameraMonitorThread(void *pContext) {
-  ShareManager *self = reinterpret_cast<ShareManager *>(pContext);
+static std::thread g_cameraMonitorThread;
+static std::mutex g_cameraMonitorMutex;
+static std::condition_variable g_cameraMonitorCv;
+static bool g_cameraMonitorStop = false;
+
+static void CameraMonitorThread(ShareManager *self) {
   if (!self)
-    return 0;
+    return;
 
   IIpcEvent *imageEvent = self->GetIpcEvent(SR_Image);
   VRSharedMemory *pMem = self->GetSharedMemory();
@@ -73,7 +80,10 @@ static unsigned __stdcall CameraMonitorThread(void *pContext) {
     lastPlayAreaChangeTime = GetTickCount64();
   }
 
-  while (!self->IsExiting()) {
+  std::unique_lock<std::mutex> lock(g_cameraMonitorMutex);
+  while (!g_cameraMonitorStop && !self->IsExiting()) {
+    lock.unlock();
+
     uint64_t currentTimeMs = GetTickCount64();
 
     // Check if the event is being reset
@@ -109,18 +119,35 @@ static unsigned __stdcall CameraMonitorThread(void *pContext) {
       IpcEvent_Set(imageEvent);
     }
 
-    Sleep(500);
+    lock.lock();
+    g_cameraMonitorCv.wait_for(lock, std::chrono::milliseconds(500), [] { return g_cameraMonitorStop; });
   }
-
-  return 0;
 }
 
-static void InitializeInstance_Hook(ShareInstanceType instanceType) {
-  ShareManager::InitializeInstance(instanceType);
+void ShareManagerHooks::StartCameraMonitor() {
+  StopCameraMonitor();
 
-  // Start the camera monitoring thread
-  unsigned int monitorThreadId;
-  _beginthreadex(nullptr, 0, &CameraMonitorThread, ShareManager::GetInstance(), 0, &monitorThreadId);
+  ShareManager *self = ShareManager::GetInstance();
+  if (!self)
+    return;
+
+  {
+    std::lock_guard<std::mutex> lock(g_cameraMonitorMutex);
+    g_cameraMonitorStop = false;
+  }
+  g_cameraMonitorThread = std::thread(&CameraMonitorThread, self);
+}
+
+void ShareManagerHooks::StopCameraMonitor() {
+  {
+    std::lock_guard<std::mutex> lock(g_cameraMonitorMutex);
+    g_cameraMonitorStop = true;
+  }
+  g_cameraMonitorCv.notify_all();
+
+  if (g_cameraMonitorThread.joinable()) {
+    g_cameraMonitorThread.join();
+  }
 }
 
 void ShareManagerHooks::InstallHooks() {
@@ -128,7 +155,7 @@ void ShareManagerHooks::InstallHooks() {
   uint64_t baseAddress = pHmdDriverLoader->GetBaseAddress();
 
   HookLib::InstallHook(reinterpret_cast<void *>(baseAddress + 0x15bbd0), reinterpret_cast<void *>(&ShareManager::GetInstance));
-  HookLib::InstallHook(reinterpret_cast<void *>(baseAddress + 0x15bcf0), reinterpret_cast<void *>(&InitializeInstance_Hook));
+  HookLib::InstallHook(reinterpret_cast<void *>(baseAddress + 0x15bcf0), reinterpret_cast<void *>(&ShareManager::InitializeInstance));
   HookLib::InstallHook(reinterpret_cast<void *>(baseAddress + 0x15e360), reinterpret_cast<void *>(&ShareManager::ShutdownInstance));
 
   HookLib::InstallHook(reinterpret_cast<void *>(baseAddress + 0x158600), reinterpret_cast<void *>(&ShareManager::Initialize));

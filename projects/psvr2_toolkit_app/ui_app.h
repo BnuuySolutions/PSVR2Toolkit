@@ -17,4 +17,4 @@ private:
   ImFont *m_largeFont;
 };
 
-}
+} // namespace psvr2_toolkit

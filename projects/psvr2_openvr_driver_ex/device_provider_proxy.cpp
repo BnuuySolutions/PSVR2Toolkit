@@ -65,8 +65,11 @@ vr::EVRInitError DeviceProviderProxy::Init(vr::IVRDriverContext *pDriverContext)
 
   if (error != vr::EVRInitError::VRInitError_None) {
     // We need to clean up too if driver init failed.
+    ShareManagerHooks::StopCameraMonitor();
     CommandThread::Stop();
     CaesarUsbThread::Stop();
+  } else {
+    ShareManagerHooks::StartCameraMonitor();
   }
 
   static bool isRunningOnWine = Util::IsRunningOnWine();
@@ -93,6 +96,7 @@ void DeviceProviderProxy::Cleanup() {
     SenseController::Destroy();
   }
 
+  ShareManagerHooks::StopCameraMonitor();
   CommandThread::Stop();
 
   m_pDeviceProvider->Cleanup();

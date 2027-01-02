@@ -149,7 +149,8 @@ int CaesarUsbThread::TransferPipe(uint8_t pipeId, char *buffer, size_t length, u
   AsyncTransferState state;
 
   if (isBulk) {
-    libusb_fill_bulk_transfer(transfer, this->m_devHandle, pipeId, (unsigned char *)buffer, static_cast<int>(length), AsyncTransferCallback, &state, (unsigned int)timeoutMs);
+    libusb_fill_bulk_transfer(transfer, this->m_devHandle, pipeId, (unsigned char *)buffer, static_cast<int>(length), AsyncTransferCallback, &state,
+                              (unsigned int)timeoutMs);
   } else {
     libusb_fill_interrupt_transfer(transfer, this->m_devHandle, pipeId, (unsigned char *)buffer, static_cast<int>(length), AsyncTransferCallback, &state,
                                    (unsigned int)timeoutMs);

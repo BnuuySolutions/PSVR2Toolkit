@@ -2,10 +2,7 @@
 
 namespace psvr2_toolkit {
 
-UIApp::UIApp(float scale) :
-  m_io(&ImGui::GetIO()),
-  m_viewport(ImGui::GetMainViewport())
-{
+UIApp::UIApp(float scale) : m_io(&ImGui::GetIO()), m_viewport(ImGui::GetMainViewport()) {
   m_io->ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   m_io->IniFilename = nullptr;
   m_io->LogFilename = nullptr;
@@ -26,10 +23,9 @@ void CenterText(const char *text) {
   ImGui::Text("%s", text);
 }
 
-bool CenterButton(const char* label, ImVec2 size = ImVec2(0, 0)) {
+bool CenterButton(const char *label, ImVec2 size = ImVec2(0, 0)) {
   if (size.x == 0) {
-    size.x = ImGui::CalcTextSize(label).x +
-             ImGui::GetStyle().FramePadding.x * 2.0f;
+    size.x = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
   }
   if (size.y == 0) {
     size.y = ImGui::GetFrameHeight();
@@ -41,7 +37,8 @@ bool CenterButton(const char* label, ImVec2 size = ImVec2(0, 0)) {
 void UIApp::NewFrame() {
   ImGui::SetNextWindowPos(m_viewport->Pos);
   ImGui::SetNextWindowSize(m_viewport->Size);
-  ImGui::Begin("PlayStation VR2 Toolkit", 0, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDecoration);
+  ImGui::Begin("PlayStation VR2 Toolkit", 0,
+               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDecoration);
   {
     if (ImGui::BeginMenuBar()) {
       ImGui::Text("1.0.0-beta.1");
@@ -63,4 +60,4 @@ void UIApp::NewFrame() {
   ImGui::End();
 }
 
-}
+} // namespace psvr2_toolkit

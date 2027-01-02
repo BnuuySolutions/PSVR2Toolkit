@@ -37,7 +37,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
   SDL_SetWindowPosition(app_state->window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
   SDL_ShowWindow(app_state->window);
 
-  app_state->gpu_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB, true, nullptr);
+  app_state->gpu_device =
+      SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB, true, nullptr);
   if (app_state->gpu_device == nullptr) {
     printf("Error: SDL_CreateGPUDevice(): %s\n", SDL_GetError());
     return SDL_APP_FAILURE;
@@ -73,9 +74,7 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
   if (event->type == SDL_EVENT_QUIT) {
     return SDL_APP_SUCCESS;
   }
-  if (event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
-      event->window.windowID == SDL_GetWindowID(app_state->window))
-  {
+  if (event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event->window.windowID == SDL_GetWindowID(app_state->window)) {
     return SDL_APP_SUCCESS;
   }
 

@@ -136,13 +136,13 @@ void SenseController::SendToDevice() {
 
       // Calculate the haptic overdrive based on frequency. We want overdrive to range from 25.0 to 1.0.
       // Basically, this makes a square wave from the cosine wave. Lower frequencies will have a higher overdrive.
-      // We also overdrive for frequencies above 300 Hz.
+      // We also (linearly) overdrive for frequencies above 200 Hz.
 
       double overdrive = 25.0;
 
       // Make sure we don't divide by zero
       if (this->hapticFreq != 0.0) {
-        overdrive = Clamp(1000.0 / this->hapticFreq, 10.0 + 1.0, 35.0) - 10.0 + (this->hapticFreq - 300.0);
+        overdrive = Clamp(1000.0 / this->hapticFreq, 10.0 + 1.0, 35.0) - 10.0 + std::max(this->hapticFreq - 200.0, 0.0);
       }
 
       // In addition to copying the PCM data, we also want to add the generated haptic data to the buffer.

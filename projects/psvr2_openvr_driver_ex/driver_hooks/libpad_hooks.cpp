@@ -196,7 +196,7 @@ static void ctrlTypeParamsLoadHook(void *trackerCtx, uint8_t ctrlType) {
   // BROAD will then get to to its target sub-grid slot t=21 before going to BG.
   float broadCenterSubGrids = (11.0f + static_cast<float>(g_broadPhasePeriod - 1)) * 0.5f;
   int32_t broadCenterUs = static_cast<int32_t>(std::lround(broadCenterSubGrids * subGridUs));
-  
+
   // The "center" of BG is always at sub-grid slot t=15, regardless of the BG period we send.
   int32_t stockBgHalfUs = static_cast<int32_t>(std::lround(15.0f * subGridUs));
   int32_t stableHalfUs = stableTimeUs / 2;
@@ -205,11 +205,11 @@ static void ctrlTypeParamsLoadHook(void *trackerCtx, uint8_t ctrlType) {
   *g_p_broadToBgOffsetUs = static_cast<int32_t>(subGridUs * 4.0f * 5.0f + subGridUs) - stockBgHalfUs;
   *g_p_bgToStableOffsetUs = stockBgHalfUs - stableHalfUs;
   *g_p_stableToBgOffsetUs = stableHalfUs - stockBgHalfUs;
-  
+
   Util::DriverLog("Applied LED phase periods (subGrid={}us): PRESCAN={} ({}us), BROAD={} ({}us), BG={} ({}us), STABLE={} ({}us) | offsets: "
                   "PRESCAN->BROAD={}us, BROAD->BG={}us, BG->STABLE={}us, STABLE->BG={}us",
-                  subGridUs, g_prescanPhasePeriod, prescanTimeUs, g_broadPhasePeriod, broadTimeUs, g_bgPhasePeriod, bgTimeUs, g_stablePhasePeriod,
-                  stableTimeUs, g_prescanToBroadOffsetUs, *g_p_broadToBgOffsetUs, *g_p_bgToStableOffsetUs, *g_p_stableToBgOffsetUs);
+                  subGridUs, g_prescanPhasePeriod, prescanTimeUs, g_broadPhasePeriod, broadTimeUs, g_bgPhasePeriod, bgTimeUs, g_stablePhasePeriod, stableTimeUs,
+                  g_prescanToBroadOffsetUs, *g_p_broadToBgOffsetUs, *g_p_bgToStableOffsetUs, *g_p_stableToBgOffsetUs);
 }
 
 enum class CalibrationState {
@@ -733,7 +733,6 @@ void libpad_deviceThreadHook(PadContext *padContext) {
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
@@ -745,21 +744,19 @@ void libpad_deviceThreadHook(PadContext *padContext) {
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
-  USHORT numValueCaps = caps.NumberInputValueCaps;
+  USHORT numValueCaps = caps.NumberFeatureValueCaps;
   std::vector<HIDP_VALUE_CAPS> valueCaps(numValueCaps);
 
-  if (HidP_GetValueCaps(HidP_Input, valueCaps.data(), &numValueCaps, preparsedData) != HIDP_STATUS_SUCCESS) {
+  if (HidP_GetValueCaps(HidP_Feature, valueCaps.data(), &numValueCaps, preparsedData) != HIDP_STATUS_SUCCESS) {
     Util::DriverLog("[Device Thread] HidP_GetValueCaps failed!");
     HidD_FreePreparsedData(preparsedData);
 
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
@@ -774,7 +771,6 @@ void libpad_deviceThreadHook(PadContext *padContext) {
     g_fn_libpadFreeHidDevice(padContext);
     g_fn_freeThreadHandle(threadId);
 
-    _endthread();
     return;
   }
 
@@ -911,8 +907,6 @@ void libpad_deviceThreadHook(PadContext *padContext) {
   g_fn_libpadFreeDevice(padHandle);
   g_fn_libpadFreeHidDevice(padContext);
   g_fn_freeThreadHandle(threadId);
-
-  _endthread();
 }
 
 static void (*g_fn_libpadProcessImu)(uintptr_t padDevice, uintptr_t dstState, uintptr_t srcRaw) = nullptr;

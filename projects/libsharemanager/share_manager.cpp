@@ -1493,7 +1493,7 @@ void ShareManager::InitializeConfig(this ShareManager &self) {
   self.m_configMappings[SC_LimitDisplay] = {"SafetyNotice", "LimitDisplay", ""};
   self.m_configMappings[SC_MemorySize] = {"VRTrace", "MemorySize", "1"};
   self.m_configMappings[SC_Done] = {"InitialSetup", "Done", "1"}; // Default is 1 because PSVR2TK already skips Sony's setup.
-  self.m_configMappings[SC_State] = {"DataCollection", "State", ""};
+  self.m_configMappings[SC_Type] = {"DataCollection", "Type", ""};
   self.m_configMappings[SC_CrashCount] = {"HMD", "CrashCount", "0"};
   self.m_configMappings[SC_OutputLog] = {"Telemetry", "OutputLog", "0"};
   self.m_configMappings[SC_BluetoothNotification] = {"Controller", "BluetoothNotification", "1"};
