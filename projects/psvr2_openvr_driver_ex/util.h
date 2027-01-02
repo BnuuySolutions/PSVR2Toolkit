@@ -4,6 +4,7 @@
 
 #include <windows.h>
 #include <tlhelp32.h>
+#include <psapi.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <openvr_driver.h>
@@ -14,6 +15,17 @@
 namespace psvr2_toolkit {
 
 class Util {
+private:
+  static bool MaskCompare(PVOID pBuffer, LPCSTR lpPattern, LPCSTR lpMask) {
+    for (auto value = static_cast<PBYTE>(pBuffer); *lpMask; ++lpPattern, ++lpMask, ++value) {
+      if (*lpMask == 'x' && *reinterpret_cast<LPCBYTE>(lpPattern) != *value) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
 public:
   static bool StartsWith(const char *a, const char *b) { return strncmp(a, b, strlen(b)) == 0; }
 
@@ -64,6 +76,27 @@ public:
     std::string utf8Str(sizeNeeded, 0);
     WideCharToMultiByte(CP_UTF8, 0, wideStr.data(), (int)wideStr.size(), &utf8Str[0], sizeNeeded, NULL, NULL);
     return utf8Str;
+  }
+
+  static PBYTE FindPattern(PVOID pBase, DWORD dwSize, LPCSTR lpPattern, LPCSTR lpMask) {
+    dwSize -= static_cast<DWORD>(strlen(lpMask));
+
+    for (auto i = 0UL; i < dwSize; ++i) {
+      auto pAddress = static_cast<PBYTE>(pBase) + i;
+
+      if (MaskCompare(pAddress, lpPattern, lpMask)) {
+        return pAddress;
+      }
+    }
+
+    return NULL;
+  }
+
+  static PBYTE FindPattern(HMODULE hModule, LPCSTR lpPattern, LPCSTR lpMask) {
+    MODULEINFO info{};
+    GetModuleInformation(GetCurrentProcess(), hModule, &info, sizeof(info));
+
+    return FindPattern(info.lpBaseOfDll, info.SizeOfImage, lpPattern, lpMask);
   }
 };
 
