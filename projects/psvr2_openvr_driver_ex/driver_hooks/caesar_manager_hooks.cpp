@@ -2,10 +2,10 @@
 #include "caesar_manager_hooks.h"
 
 #include "hmd_driver_loader.h"
-#include "utils/hook_lib.h"
+#include "../misc/hook_lib.h"
 #include "usb_thread_gaze.h"
-#include "utils/driver_settings.h"
-#include "util.h"
+#include "../misc/driver_settings.h"
+#include "../misc/util.h"
 
 namespace psvr2_toolkit {
 CaesarUsbThreadGaze caesarUsbThreadGaze;

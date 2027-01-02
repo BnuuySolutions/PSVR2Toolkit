@@ -2,12 +2,12 @@
 #include "ir_tracker_hooks.h"
 
 #include "hmd_driver_loader.h"
-#include "math_helpers.h"
+#include "../misc/math_helpers.h"
 #include "sense_controller.h"
-#include "util.h"
+#include "../misc/util.h"
 
-#include "utils/driver_settings.h"
-#include "utils/hook_lib.h"
+#include "../misc/driver_settings.h"
+#include "../misc/hook_lib.h"
 
 #include <cmath>
 #include <cstdint>

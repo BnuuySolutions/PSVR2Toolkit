@@ -4,7 +4,7 @@
 #include "hmd_device_camera.h"
 #include "hmd_driver_loader.h"
 #include "share_manager.h"
-#include "utils/hook_lib.h"
+#include "../misc/hook_lib.h"
 
 #include <chrono>
 #include <condition_variable>

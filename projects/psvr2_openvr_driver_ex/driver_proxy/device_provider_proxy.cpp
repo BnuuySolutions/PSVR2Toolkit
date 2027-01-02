@@ -16,10 +16,10 @@
 #include "driver_hooks/vr_dialog_manager_hooks.h"
 #include "driver_hooks/share_manager_hooks.h"
 #include "hmd_driver_loader.h"
-#include "utils/hook_lib.h"
+#include "../misc/hook_lib.h"
 #include "trigger_effect_manager.h"
-#include "util.h"
-#include "utils/driver_settings.h"
+#include "../misc/util.h"
+#include "../misc/driver_settings.h"
 
 #include <windows.h>
 #include "sense_controller.h"

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "hmd_types.h"
+#include "../misc/hmd_types.h"
 
 #include <mutex>
 

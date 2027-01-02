@@ -2,8 +2,8 @@
 
 #include <openvr_driver.h>
 
-#include "img_utils.h"
-#include "openvr_driver_internal.h"
+#include "misc/img_utils.h"
+#include "misc/openvr_driver_internal.h"
 
 #include <mutex>
 

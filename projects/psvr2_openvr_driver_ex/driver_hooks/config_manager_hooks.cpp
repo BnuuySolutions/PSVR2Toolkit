@@ -1,8 +1,8 @@
 #include "config_manager_hooks.h"
 
 #include "hmd_driver_loader.h"
-#include "util.h"
-#include "utils/hook_lib.h"
+#include "../misc/util.h"
+#include "../misc/hook_lib.h"
 
 #include <cstdint>
 #include <cstring>

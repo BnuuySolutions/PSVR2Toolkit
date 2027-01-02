@@ -1,9 +1,9 @@
 #include "sense_device_hooks.h"
 
-#include "driver_host_proxy.h"
+#include "../driver_proxy/driver_host_proxy.h"
 #include "hmd_driver_loader.h"
-#include "hmd_types.h"
-#include "utils/hook_lib.h"
+#include "../misc/hmd_types.h"
+#include "../misc/hook_lib.h"
 
 namespace psvr2_toolkit {
 

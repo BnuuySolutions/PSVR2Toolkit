@@ -3,16 +3,16 @@
 #include "share_manager.h"
 
 #include "../common/util.h"
-#include "driver_host_proxy.h"
+#include "../driver_proxy/driver_host_proxy.h"
 #include "hmd2_gaze.h"
 #include "hmd_device_camera.h"
 #include "hmd_device_hooks.h"
 #include "hmd_driver_loader.h"
-#include "utils/hook_lib.h"
+#include "../misc/hook_lib.h"
 #include "openvr_driver.h"
-#include "utils/driver_settings.h"
-#include "hmd_math.h"
-#include "util.h"
+#include "../misc/driver_settings.h"
+#include "../misc/hmd_math.h"
+#include "../misc/util.h"
 
 #include <cmath>
 #include <cstdint>

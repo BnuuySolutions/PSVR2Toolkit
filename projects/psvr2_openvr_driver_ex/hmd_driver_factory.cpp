@@ -1,5 +1,5 @@
-#include "device_provider_proxy.h"
-#include "compositor_plugin.h"
+#include "driver_proxy/device_provider_proxy.h"
+#include "compositor/compositor_plugin.h"
 #include "hmd_driver_loader.h"
 
 #include <openvr_driver.h>

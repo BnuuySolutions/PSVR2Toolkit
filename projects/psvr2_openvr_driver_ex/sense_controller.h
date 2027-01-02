@@ -3,7 +3,7 @@
 #include "common.h"
 #include "../common/util.h"
 #include "driver_hooks/libpad_hooks.h"
-#include "write_file_async.h"
+#include "misc/write_file_async.h"
 
 #include <algorithm>
 #include <array>

@@ -1,9 +1,9 @@
 #include "driver_host_proxy.h"
 
-#include "hmd_math.h"
-#include "hmd_types.h"
-#include "util.h"
-#include "utils/driver_settings.h"
+#include "../misc/hmd_math.h"
+#include "../misc/hmd_types.h"
+#include "../misc/util.h"
+#include "../misc/driver_settings.h"
 
 #include <cstdint>
 

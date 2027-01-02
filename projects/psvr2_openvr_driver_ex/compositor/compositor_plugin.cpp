@@ -1,6 +1,6 @@
 #include "compositor_plugin.h"
-#include "utils/hook_lib.h"
-#include "util.h"
+#include "../misc/hook_lib.h"
+#include "../misc/util.h"
 
 #include "share_manager.h"
 

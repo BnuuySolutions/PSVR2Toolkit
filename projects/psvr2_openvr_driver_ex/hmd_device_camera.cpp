@@ -1,7 +1,7 @@
 #include "hmd_device_camera.h"
-#include "hmd_math.h"
-#include "img_utils.h"
-#include "util.h"
+#include "misc/hmd_math.h"
+#include "misc/img_utils.h"
+#include "misc/util.h"
 
 #include "driver_interface/caesar_manager.h"
 #include "share_manager.h"
