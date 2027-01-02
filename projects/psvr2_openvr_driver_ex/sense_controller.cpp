@@ -3,7 +3,7 @@
 #include "hmd_driver_loader.h"
 #include "misc/math_helpers.h"
 #include "sense_controller.h"
-#include "sense_crc.h"
+#include "misc/sense_crc.h"
 #include "common.h"
 
 #include <algorithm>

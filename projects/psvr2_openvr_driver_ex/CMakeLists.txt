@@ -46,6 +46,7 @@ add_library(psvr2_openvr_driver_ex SHARED
   misc/img_utils.h
   misc/math_helpers.h
   misc/openvr_driver_internal.h
+  misc/sense_crc.h
   misc/util.h
   misc/write_file_async.h
 
@@ -60,7 +61,6 @@ add_library(psvr2_openvr_driver_ex SHARED
   hmd_driver_loader.cpp
   sense_controller.h
   sense_controller.cpp
-  sense_crc.h
   trigger_effect_manager.h
   trigger_effect_manager.cpp
   usb_thread_gaze.h
